@@ -957,17 +957,17 @@ function drawHorizon(ctx, seed, x0) {
   g.addColorStop(0, 'rgba(200,206,210,0)');
   g.addColorStop(1, 'rgba(176,184,182,0.9)');
   ctx.fillStyle = g;
-  ctx.fillRect(x0, 168, CW, 22);
+  ctx.fillRect(0, 168, CW, 22);
   // Полоса далёкого леса: где есть, где нет, высотой 1–4 точки.
   for (let x = x0; x < x0 + CW; x += 1) {
     const band = hash(seed, Math.floor(x / 90), 501);
     if (band < 0.45) continue;
     const hgt = 1 + Math.round(hash(seed, x, 502) * 2 + band * 2);
     ctx.fillStyle = hash(seed, x, 503) < 0.5 ? '#7d8a84' : '#738079';
-    ctx.fillRect(x, 186 - hgt, 1, hgt);
+    ctx.fillRect(x - x0, 186 - hgt, 1, hgt);
   }
   ctx.fillStyle = '#a3a68c';
-  ctx.fillRect(x0, 186, CW, 4);
+  ctx.fillRect(0, 186, CW, 4);
 }
 
 /** Поле до самой обочины: полосы сухой жёлтой травы и зелёного луга, мелкая штриховка. */
@@ -989,14 +989,14 @@ function drawField(ctx, seed, x0) {
       const k = Math.min(1, Math.max(0, t + (v - 0.5) * 0.35 + (depth - 0.5) * 0.2));
       const c = dry.map((d, i) => Math.round((d + (green[i] - d) * k) * (1 - depth * 0.18)));
       ctx.fillStyle = 'rgb(' + c.join(',') + ')';
-      ctx.fillRect(x, y, 2, 2);
+      ctx.fillRect(x - x0, y, 2, 2);
     }
   }
   // Горизонтальные полосы — колеи и межи поля.
   for (let i = 0; i < 4; i++) {
     const y = 192 + Math.round(hash(seed, x0, i, 620) * 34);
     ctx.fillStyle = 'rgba(120,110,80,0.25)';
-    ctx.fillRect(x0, y, CW, 1);
+    ctx.fillRect(0, y, CW, 1);
   }
 }
 
@@ -1017,31 +1017,29 @@ function pole(ctx, o) {
 /** Одинокое дерево в поле: короткий ствол, широкая неровная оливковая крона. */
 function fieldTree(ctx, o) {
   const { x, base, h, haze, r } = o;
-  const w = Math.max(1, h * 0.06);
+  const cx = x + (r() - 0.5) * h * 0.15;
+  const cy = base - h * 0.68;
+  const w = Math.max(1, Math.round(h * 0.08));
+  const foot = Math.round(x - w / 2);
   ctx.fillStyle = mix('#4a4038', haze);
-  ctx.fillRect(
-    Math.round(x - w / 2),
-    Math.round(base - h * 0.45),
-    Math.max(1, Math.round(w)),
-    Math.round(h * 0.45),
-  );
-  // Пара веток к кроне.
-  ctx.fillRect(
-    Math.round(x - w * 1.5),
-    Math.round(base - h * 0.5),
-    Math.max(1, Math.round(w)),
-    Math.round(h * 0.12),
-  );
+  // Ствол доходит до центра кроны даже у наклонённых деревьев.
+  ctx.beginPath();
+  ctx.moveTo(foot, Math.round(base));
+  ctx.lineTo(foot + w, Math.round(base));
+  ctx.lineTo(cx + 0.5, cy);
+  ctx.lineTo(cx - 0.5, cy);
+  ctx.closePath();
+  ctx.fill();
   const olive = [
     mix('#3f4a30', haze),
     mix('#55603c', haze),
     mix('#6d784a', haze),
     mix('#8a9060', haze),
   ];
-  const lean = (r() - 0.5) * h * 0.15;
-  clump(ctx, r, x + lean, base - h * 0.68, h * (0.42 + r() * 0.12), h * 0.3, olive, 16);
+  const leaf = Math.max(0.45, h * 0.035);
+  clump(ctx, r, cx, cy, h * (0.42 + r() * 0.12), h * 0.3, olive, 16, leaf);
   if (r() < 0.6)
-    clump(ctx, r, x + lean + (r() - 0.5) * h * 0.4, base - h * 0.55, h * 0.25, h * 0.18, olive, 8);
+    clump(ctx, r, cx + (r() - 0.5) * h * 0.4, base - h * 0.55, h * 0.25, h * 0.18, olive, 8, leaf);
 }
 
 /** Куст в поле: низкий, шире высоты, тусклый. */
@@ -1053,7 +1051,7 @@ function fieldBush(ctx, o) {
     mix('#76804f', haze),
     mix('#8f9662', haze),
   ];
-  clump(ctx, r, x, base - h * 0.45, h * 0.9, h * 0.45, cols, 10);
+  clump(ctx, r, x, base - h * 0.45, h * 0.9, h * 0.45, cols, 10, Math.max(0.4, h * 0.045));
 }
 
 // ---------- Генерация объектов по кускам ----------
@@ -1099,7 +1097,7 @@ function chunkObjects(seed, layer, ci, ppm) {
           base: 200 + gr() * 10,
           h,
           haze: 0.3,
-          w: 30,
+          w: Math.ceil(tree ? h * 0.85 : h * 1.4),
           seed: Math.floor(gr() * 2 ** 31),
         });
       }
@@ -1126,15 +1124,22 @@ function chunkObjects(seed, layer, ci, ppm) {
     for (let x = x0; x < x0 + CW; x += 2 + r() * 4)
       add('grass', x, 229 + r() * 2, 6 + r() * 10, 0.1, 8);
     groves(110, 31, (cx, gr) => {
+      if (!inChunk(cx)) return;
       const b = biomeAt(seed, meterOf(cx));
       if (gr() > 0.35 + b.density * 0.3) return;
-      for (let i = 0; i < 1 + Math.floor(gr() * 3); i++) {
+      const count = 1 + Math.floor(gr() * 3);
+      for (let i = 0; i < count; i++) {
         const x = cx + (gr() - 0.5) * 40;
-        if (!inChunk(x)) continue;
-        const kind = 'fieldBush'; // в поле у дороги — только кусты
-        const h =
-          kind === 'fieldBush' ? 8 + gr() * 10 : kind === 'pine' ? 40 + gr() * 30 : 22 + gr() * 36;
-        list.push({ kind, x, base: 230, h, haze: 0.08, w: 30, seed: Math.floor(gr() * 2 ** 31) });
+        const h = 8 + gr() * 10;
+        list.push({
+          kind: 'fieldBush',
+          x,
+          base: 230,
+          h,
+          haze: 0.08,
+          w: 30,
+          seed: Math.floor(gr() * 2 ** 31),
+        });
       }
     });
   } else if (layer.id === 'near') {
@@ -1156,30 +1161,30 @@ function drawRoad(ctx, seed, x0, ppm) {
   const x1 = x0 + CW;
   // Узкая полоса травы у самой бровки (поле и деревья рисует свой слой — не закрываем их).
   ctx.fillStyle = '#8a8a5c';
-  ctx.fillRect(x0, 226, CW, 3);
+  ctx.fillRect(0, 226, CW, 3);
   // Щебёночная бровка — широкая полоса гравия между травой и асфальтом.
   ctx.fillStyle = '#8b8577';
-  ctx.fillRect(x0, 228, CW, 5);
+  ctx.fillRect(0, 228, CW, 5);
   for (let i = 0; i < CW * 1.5; i++) {
     ctx.fillStyle = hash(seed, x0, i, 901) < 0.5 ? '#a49e90' : '#6f6a5e';
-    ctx.fillRect(x0 + hash(seed, x0, i, 902) * CW, 228 + hash(seed, x0, i, 903) * 5, 1, 1);
+    ctx.fillRect(hash(seed, x0, i, 902) * CW, 228 + hash(seed, x0, i, 903) * 5, 1, 1);
   }
   // Асфальт: ровная основа, зерно по мировым координатам (без швов), заплаты, трещины.
   ctx.fillStyle = '#57595c';
-  ctx.fillRect(x0, 232, CW, 128);
+  ctx.fillRect(0, 232, CW, 128);
   for (let y = 232; y < 360; y += 2)
     for (let x = Math.floor(x0 / 2) * 2; x < x1; x += 2) {
       const v = hash(seed, x, y, 9);
       if (v < 0.06) {
         ctx.fillStyle = v < 0.03 ? '#545659' : '#5b5d60';
-        ctx.fillRect(x, y, 2, 1);
+        ctx.fillRect(x - x0, y, 2, 1);
       }
     }
   // Заплаты и трещины — объекты с привязкой к своему метру (по сиду).
   for (let m = Math.floor((x0 - 480) / ppm / 7) * 7; m * ppm < x1 + 120; m += 7) {
     const h = hash(seed, m, 6061);
     if (h > 0.35) continue;
-    const px = m * ppm + hash(seed, m, 6062) * 200;
+    const px = m * ppm - x0 + hash(seed, m, 6062) * 200;
     const py = 236 + hash(seed, m, 6063) * 110;
     const w = 40 + hash(seed, m, 6064) * 120;
     ctx.fillStyle = h < 0.15 ? '#434548' : '#4d4f52';
@@ -1205,20 +1210,20 @@ function drawRoad(ctx, seed, x0, ppm) {
     ctx.stroke();
   }
   ctx.fillStyle = 'rgba(232,230,220,0.85)';
-  ctx.fillRect(x0, 238, CW, 1.6);
+  ctx.fillRect(0, 238, CW, 1.6);
   const period = 12 * ppm;
   for (let s = Math.floor(x0 / period) * period; s < x1; s += period) {
     ctx.fillStyle = 'rgba(232,230,220,0.88)';
-    ctx.fillRect(s, 302, 3 * ppm, 2);
+    ctx.fillRect(s - x0, 302, 3 * ppm, 2);
   }
   ctx.fillStyle = 'rgba(232,230,220,0.8)';
-  ctx.fillRect(x0, 352, CW, 1.6);
+  ctx.fillRect(0, 352, CW, 1.6);
   // Следы шин: две тёмные полосы по каждой полосе движения, местами прерываются.
   for (const ty of [262, 270, 318, 326])
     for (let x = x0; x < x0 + CW; x += 4)
       if (hash(seed, Math.floor(x / 60), ty, 950) > 0.35) {
         ctx.fillStyle = 'rgba(40,40,42,0.18)';
-        ctx.fillRect(x, ty, 4, 2);
+        ctx.fillRect(x - x0, ty, 4, 2);
       }
 }
 
@@ -1231,8 +1236,10 @@ function roadObjects(seed, ci, ppm) {
   const m0 = (ci * CW) / ppm;
   const m1 = ((ci + 1) * CW) / ppm;
   // Сигнальные столбики — частым рядом, как на трассе за городом (каждые ~3 м).
-  for (let m = Math.ceil(m0 / 3) * 3; m < m1; m += 3)
-    list.push({ kind: 'post', x: m * ppm, base: 233, scale: FAR_SIDE });
+  for (let m = Math.ceil(m0 / 3) * 3; m < m1; m += 3) {
+    const x = m * ppm;
+    list.push({ kind: 'post', x, base: 233, scale: FAR_SIDE, seed: Math.floor(x * 13) });
+  }
   for (let m = Math.ceil(m0 / 1000) * 1000; m < m1; m += 1000)
     list.push({
       kind: 'km',
@@ -1267,7 +1274,7 @@ function roadObjects(seed, ci, ppm) {
 
 /** Сигнальный столбик: пластиковый, белый, чёрная косая полоса, световозвращатель, грязь снизу. */
 function post(ctx, o) {
-  const { x, base } = o;
+  const { x, base, r } = o;
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
   ctx.beginPath();
   ctx.ellipse(x + 1, base, 5, 1, 0, 0, Math.PI * 2);
@@ -1299,7 +1306,6 @@ function post(ctx, o) {
   ctx.fillStyle = rg;
   ctx.fillRect(x - 1, base - 46.5, 2, 5);
   // Брызги грязи у земли и потёртости.
-  const r = rand(Math.floor(x * 13));
   for (let i = 0; i < 18; i++) {
     ctx.fillStyle = `rgba(90,80,66,${0.15 + r() * 0.3})`;
     ctx.fillRect(x - 3 + r() * 6, base - r() ** 2 * 14, 0.6 + r() * 0.8, 0.5);
@@ -1509,6 +1515,7 @@ export class BypassWorld {
     this.layers = LAYERS.map((spec) => ({
       spec,
       box: scene.add.container(0, 0),
+      scroll: 0,
       chunks: new Map(), // индекс → картинка
       objects: new Map(),
       jobs: new Map(), // начатые, ещё не дорисованные куски
@@ -1541,7 +1548,8 @@ export class BypassWorld {
     // копятся и исполняются разом при отдаче текстуры — это рывок в сотни миллисекунд.
     const ctx = c.getContext('2d', { willReadFrequently: true });
     const x0 = ci * CW;
-    ctx.setTransform(res, 0, 0, res, -x0 * res, -spec.y0 * res);
+    // Координаты X локальны для холста: тонкие детали не теряются вдали от старта.
+    ctx.setTransform(res, 0, 0, res, 0, -spec.y0 * res);
     if (spec.id === 'road') drawRoad(ctx, this.seed, x0, this.ppm);
     if (spec.id === 'far') drawHorizon(ctx, this.seed, x0);
     if (spec.id === 'mid') drawField(ctx, this.seed, x0);
@@ -1557,17 +1565,18 @@ export class BypassWorld {
   /** Дорисовать кусок до срока (performance.now()); true — готов. */
   #step(job, deadline) {
     const t0 = performance.now();
-    const { ctx, objs } = job;
+    const { ctx, objs, x0 } = job;
     while (job.i < objs.length) {
       const o = objs[job.i++];
+      const x = o.x - x0;
       if (o.scale) {
         // Дальняя обочина дальше машины: столбики и знаки мельче.
         ctx.save();
-        ctx.translate(o.x, o.base);
+        ctx.translate(x, o.base);
         ctx.scale(o.scale, o.scale);
-        ctx.translate(-o.x, -o.base);
+        ctx.translate(-x, -o.base);
       }
-      DRAW[o.kind]?.(ctx, { ...o, r: rand(o.seed ?? 1) });
+      DRAW[o.kind]?.(ctx, { ...o, x, r: rand(o.seed ?? 1) });
       if (o.scale) ctx.restore();
       if (performance.now() > deadline) break;
     }
@@ -1586,14 +1595,14 @@ export class BypassWorld {
       g.addColorStop(0, 'rgba(200,206,208,0)');
       g.addColorStop(1, 'rgba(200,206,208,0.55)');
       ctx.fillStyle = g;
-      ctx.fillRect(x0, 160, CW, 72);
+      ctx.fillRect(0, 160, CW, 72);
     }
     if (spec.id === 'near') {
       ctx.strokeStyle = 'rgba(50,52,56,0.8)';
       ctx.lineWidth = 0.5;
       for (let n = Math.floor(x0 / POLE_STEP) - 1; n * POLE_STEP < x0 + CW + POLE_STEP; n++) {
-        const a = polePos(this.seed, n);
-        const b = polePos(this.seed, n + 1);
+        const a = polePos(this.seed, n) - x0;
+        const b = polePos(this.seed, n + 1) - x0;
         for (const dx of [-8, 0, 8]) {
           ctx.beginPath();
           const ya = 228 - poleH(this.seed, n) + 3;
@@ -1607,7 +1616,7 @@ export class BypassWorld {
     const key = `${this.id}_${spec.id}_${ci}`;
     this.scene.textures.addCanvas(key, c).setFilter(Phaser.Textures.FilterMode.LINEAR);
     const img = this.scene.add
-      .image(ci * CW, spec.y0, key)
+      .image(ci * CW - layer.scroll, spec.y0, key)
       .setOrigin(0)
       .setScale(1 / this.res);
     layer.box.add(img);
@@ -1628,7 +1637,7 @@ export class BypassWorld {
     const pending = [];
     for (const layer of this.layers) {
       const s = scroll * layer.spec.k;
-      layer.box.x = -s;
+      layer.scroll = s;
       const first = Math.floor(s / CW);
       const last = Math.floor((s + VIEW_W) / CW);
       for (let ci = first; ci <= last + 1; ci++) {
@@ -1645,7 +1654,10 @@ export class BypassWorld {
         if (ci < first - 1 || ci > last + 1) layer.jobs.delete(ci);
       }
       for (const [ci, img] of layer.chunks) {
-        if (ci >= first - 1 && ci <= last + 1) continue;
+        if (ci >= first - 1 && ci <= last + 1) {
+          img.x = ci * CW - s;
+          continue;
+        }
         const key = img.texture.key;
         img.destroy();
         this.scene.textures.remove(key);
