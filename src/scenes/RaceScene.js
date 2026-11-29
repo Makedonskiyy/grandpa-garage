@@ -4,8 +4,9 @@ import config from '../../data/config.json';
 import car from '../../data/car.json';
 import { BaseScene } from './BaseScene.js';
 import { SCENES, MUSIC, SFX, AMB } from '../config/constants.js';
-import { buildCar, buildRivalCar } from '../systems/buildCar.js';
+import { buildCar } from '../systems/buildCar.js';
 import { garageExit } from '../ui/GarageExit.js';
+import { buildRivalCar } from '../systems/palychCar.js';
 import { rivalProfile } from '../systems/rival.js';
 import { getTest, formatSeconds } from '../systems/simulate.js';
 import { createRun, stepRun, greenLight, runBot, summarize } from '../systems/drive.js';
@@ -69,13 +70,11 @@ export class RaceScene extends BaseScene {
 
     this.world = new CityWorld(this, { seed: gameState.flags.worldSeed ?? 1, ppm: PPM });
     this.marks = this.#drawMarks(); // старт и финиш: полоса и арка над дорогой
-    // Заглушка Палыча на дальней полосе в масштабе машины игрока.
     this.rival = buildRivalCar(this, {
       x: 0,
       y: cfg.rivalLaneY,
       scale: cfg.carScale,
     });
-    this.rival.front = cfg.playerFront * cfg.carScale;
     this.rival.plateOffset = 100 * cfg.carScale;
     this.player = buildCar(this, gameState.build, gameState.cosmetics, {
       x: cfg.playerX,
@@ -339,7 +338,9 @@ export class RaceScene extends BaseScene {
       accel: run.accel ?? 0,
       rearLocked: run.rearLocked,
     });
+    const previousRivalDist = this.rivalDist;
     this.rivalDist = this.rivalRun.at(run.t);
+    this.rival.stepDistance(dt, this.rivalDist - previousRivalDist);
     this.#placeRival();
     this.#gap();
 

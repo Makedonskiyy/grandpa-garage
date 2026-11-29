@@ -1,0 +1,45 @@
+import car from '../../data/car.json';
+import { bodyPose, createSuspension, stepSuspension, wheelFrame } from './carPhysics.js';
+import { groundShadow } from './groundShadow.js';
+
+const unitsPerMm = (car.wheels.front.x - car.wheels.rear.x) / 2665;
+export const coupeLength = 4515 * unitsPerMm;
+
+export function buildRivalCar(scene, { x, y, scale = 1 }) {
+  const rig = scene.add.container(x, y).setScale(scale);
+  const axes = [1015, 3565].map((mm) => mm * unitsPerMm - coupeLength / 2);
+  rig.add(groundShadow(scene, coupeLength, axes));
+  const wheels = axes.map((axle, i) => {
+    const radiusMm = i ? 321.65 : 317.9;
+    const radius = radiusMm * unitsPerMm;
+    const size = radius / (car.wheels.radius * car.density);
+    const layer = (key) => scene.add.sprite(axle, -radius, key, 0).setScale(size);
+    const disc = layer('wheel_disc_m'),
+      tire = layer('wheel_tire_stock_m'),
+      rim = layer('wheel_rim_six');
+    rig.add([disc, layer('wheel_caliper_m'), tire, rim]);
+    return { radiusMm, layers: [disc, tire, rim], angle: 0 };
+  });
+  const body = scene.add
+    .image(0, 0, 'palych_coupe')
+    .setOrigin(0.5, 1)
+    .setDisplaySize(coupeLength, 1275 * unitsPerMm);
+  rig.add(body);
+  const suspension = createSuspension();
+  let speed = 0;
+  rig.front = (coupeLength * scale) / 2;
+  rig.stepDistance = (dt, meters) => {
+    if (dt <= 0) return;
+    const nextSpeed = meters / dt;
+    stepSuspension(suspension, dt, Math.max(-12, Math.min(12, (nextSpeed - speed) / dt)));
+    speed = nextSpeed;
+    const pose = bodyPose(suspension);
+    body.y = pose.y;
+    body.rotation = pose.pitch;
+    for (const w of wheels) {
+      w.angle = (w.angle + (meters * 1000) / w.radiusMm) % (2 * Math.PI);
+      for (const layer of w.layers) layer.setFrame(wheelFrame(w.angle));
+    }
+  };
+  return rig;
+}
