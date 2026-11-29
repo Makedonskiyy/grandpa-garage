@@ -25,7 +25,7 @@
  *   npm run car -- --preview — плюс превью art/preview/car.png и собранный PNG car-r34.png
  */
 import sharp from 'sharp';
-import { mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
 
@@ -382,8 +382,8 @@ const HEAD_BIG = [
 ];
 // Секции фары (по x) и блики ламп — как на чертёжной фаре, только крупнее.
 const LAMPS = [
-  { x0: 772, x1: 787, glint: [779, 160] },
-  { x0: 791, x1: 816, glint: [803, 162] },
+  { glint: [779, 160], spread: [13, 14] },
+  { glint: [803, 162], spread: [22, 13] },
 ];
 const MIRROR_BOX = { x0: 490, x1: 526, y0: 92, y1: 114 };
 // Плечо и линия двери — для полос света (сами линии рисует чертёж).
@@ -749,25 +749,22 @@ function layerBrake(m) {
   return p;
 }
 
-/** Свет фары: середина отражателей обеих секций — её цвет задаёт «Внешний вид → Фары». */
+/** Полупрозрачный свет внутри стекла. К краям линзы и к перегородке оттенок затухает. */
 function layerHeadlight(m) {
   const p = new Pix();
-  let top = H;
-  let bottom = 0;
-  for (let y = 0; y < H; y++)
-    for (let x = 740; x < W; x++)
-      if (m.head.at(x, y)) {
-        top = Math.min(top, y);
-        bottom = Math.max(bottom, y);
-      }
-  for (let y = 0; y < H; y++)
-    for (let x = 740; x < W; x++) {
-      if (!m.head.at(x, y) || m.head.edge(x, y)) continue;
-      // Светится середина отражателей обеих секций.
-      const t = (y - top) / (bottom - top);
-      if (t < 0.32 || t > 0.62) continue;
-      if (!LAMPS.some((L) => x >= L.x0 && x <= L.x1)) continue;
-      p.set(x, y, gray(t < 0.45 ? 0.95 : 0.82), 170);
+  const inGlass = (x, y) => m.head.at(x, y) && !m.turn.at(x, y);
+  const lampFalloff = LAMPS.map(({ glint: [x, y], spread: [rx, ry] }) => ellipseK(x, y, rx, ry));
+  for (let y = 145; y < 180; y++)
+    for (let x = 756; x < 825; x++) {
+      if (!inGlass(x, y)) continue;
+      const k = lampFalloff[x < HEAD_DIVIDER ? 0 : 1](x, y);
+      if (k >= 1) continue;
+      // Чем ближе к рамке, тем больше виден исходный хром. Накладка не закрывает поворотник.
+      const nearby = [inGlass(x - 3, y), inGlass(x + 3, y), inGlass(x, y - 3), inGlass(x, y + 3)];
+      const contour = nearby.filter(Boolean).length / nearby.length;
+      const divider = Math.min(1, Math.abs(x + 0.5 - HEAD_DIVIDER) / 4);
+      const alpha = 178 * (1 - k * k) ** 2 * contour * divider;
+      p.set(x, y, '#ffffff', alpha);
     }
   return p;
 }
@@ -1212,7 +1209,7 @@ async function strip(makePix) {
 // ---------- Сборка ----------
 
 async function main() {
-  rmSync(OUT, { recursive: true, force: true });
+  // Здесь лежат и ручные ассеты, например SVG машины Палыча.
   mkdirSync(OUT, { recursive: true });
   const files = {};
   const save = async (name, buf) => {

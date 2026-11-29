@@ -190,15 +190,15 @@ function beamTexture(scene) {
 
 /** Один нейтральный ореол для всех цветов. Оттенок задаётся на спрайте. */
 function headlightGlowTexture(scene) {
-  return glowTexture(scene, 'fx_headlight_glow', 80, 48, (ctx) => {
-    ctx.translate(40, 24);
-    ctx.scale(1.55, 1);
-    const light = ctx.createRadialGradient(0, 0, 1, 0, 0, 22);
-    light.addColorStop(0, 'rgba(255,255,255,0.9)');
-    light.addColorStop(0.3, 'rgba(255,255,255,0.45)');
+  return glowTexture(scene, 'fx_headlight_glow', 60, 36, (ctx) => {
+    ctx.translate(30, 18);
+    ctx.scale(1.8, 1);
+    const light = ctx.createRadialGradient(0, 0, 0, 0, 0, 15);
+    light.addColorStop(0, 'rgba(255,255,255,0.72)');
+    light.addColorStop(0.38, 'rgba(255,255,255,0.34)');
     light.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = light;
-    ctx.fillRect(-22, -22, 44, 44);
+    ctx.fillRect(-15, -15, 30, 30);
   });
 }
 
@@ -328,7 +328,7 @@ export class CarRig extends Phaser.GameObjects.Container {
       .setAlpha(0.6)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.headlightGlow = scene.add
-      .image(car.headlight.x - AX, car.headlight.y - AY - PIVOT_Y, headlightGlowTexture(scene))
+      .image(car.headlight.x - AX - 9, car.headlight.y - AY - PIVOT_Y, headlightGlowTexture(scene))
       .setScale(1 / GLOW_K)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.setHeadlightPreview(false);
@@ -480,7 +480,8 @@ export class CarRig extends Phaser.GameObjects.Container {
 
   setHeadlightPreview(on) {
     this.beam.setVisible(this.night || on).setAlpha(this.night ? 0.85 : 0.62);
-    this.headlightGlow.setAlpha(this.night || on ? 0.82 : 0.28);
+    this.layers.headlight.setAlpha(this.night || on ? 1 : 0.72);
+    this.headlightGlow.setAlpha(this.night ? 0.62 : on ? 0.46 : 0.15);
   }
 
   deflateTire(axle) {
