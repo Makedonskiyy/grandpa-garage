@@ -39,6 +39,7 @@ const WHEEL_SHEETS = [
 ];
 /** Суппорты — по одному на размер диска, не крутятся. */
 const CALIPERS = SIZES.map((s) => `wheel_caliper_${s}`);
+const KIT_SLOTS = ['skirts', 'frontBumper', 'rearBumper'];
 const OLD_RIM_COLOR = 0x9a9ea6;
 const OLD_CALIPER_COLOR = 0x6a6e75;
 // Текстуры машины в DENSITY раз детальнее мира: показываем в масштабе 1/DENSITY.
@@ -58,6 +59,8 @@ const IMAGES = [
   'car_dust',
   'car_bricks',
   ...CALIPERS,
+  ...Object.values(car.cleanPanels),
+  ...Object.values(car.bodyKits).flatMap(Object.values),
   ...Object.values(car.overlays).map((k) => `car_overlay_${k}`),
   ...Object.values(car.spoilers).flatMap((s) => Object.values(s)),
 ];
@@ -310,11 +313,17 @@ export class CarRig extends Phaser.GameObjects.Container {
     this.layers = {
       wingBase: img('car_spoiler_wing_base'),
       base: img('car_base'),
-      windowTint: img('car_glass_tint', car.windows),
-      windowReflection: img('car_glass_reflection', car.windows),
       paint: img('car_paint'),
       tone: img('car_tone'),
       overlay: img('car_overlay_rust'),
+      windowTint: img('car_glass_tint', car.windows),
+      windowReflection: img('car_glass_reflection', car.windows),
+      ...Object.fromEntries(
+        KIT_SLOTS.flatMap((slot) => [
+          [`${slot}Paint`, img('car_kit_skirts_street_paint').setVisible(false)],
+          [`${slot}Trim`, img('car_kit_skirts_street_trim').setVisible(false)],
+        ]),
+      ),
       spoiler: img('car_spoiler_lip_paint'),
       headlight: img('car_headlight'),
       // Стоп-сигнал: горящее кольцо фонаря, при торможении.
@@ -434,12 +443,25 @@ export class CarRig extends Phaser.GameObjects.Container {
     const L = this.layers;
     const paint = colorOf('paint', looks.paint);
 
+    const clean = build.body === 'body_cage' || build.body === 'body_light';
+    for (const key of Object.keys(car.cleanPanels))
+      L[key].setTexture(clean ? car.cleanPanels[key] : `car_${key}`);
     L.paint.setTint(paint);
     this.setWindowTint(looks);
 
     const overlayKind = car.overlays[build.body];
     L.overlay.setVisible(Boolean(overlayKind));
     if (overlayKind) L.overlay.setTexture(`car_overlay_${overlayKind}`);
+
+    for (const slot of KIT_SLOTS) {
+      const kit = car.bodyKits[build[slot]];
+      const panel = L[`${slot}Paint`].setVisible(Boolean(kit));
+      const trim = L[`${slot}Trim`].setVisible(Boolean(kit));
+      if (kit) {
+        panel.setTexture(kit.paint).setTint(paint);
+        trim.setTexture(kit.trim);
+      }
+    }
 
     const spoiler = build.spoiler ? car.spoilers[build.spoiler] : null;
     L.spoiler.setVisible(Boolean(spoiler)).setTint(paint);
@@ -499,7 +521,16 @@ export class CarRig extends Phaser.GameObjects.Container {
     const width = car.size.width - x;
     const height = car.size.height - y;
     const debris = scene.add.container(x - AX, this.bodyFront.y + y - AY - PIVOT_Y);
-    for (const key of ['base', 'paint', 'tone', 'overlay', 'headlight', 'dirt']) {
+    for (const key of [
+      'base',
+      'paint',
+      'tone',
+      'overlay',
+      'frontBumperPaint',
+      'frontBumperTrim',
+      'headlight',
+      'dirt',
+    ]) {
       const layer = this.layers[key];
       const copy = (px, py) =>
         scene.add

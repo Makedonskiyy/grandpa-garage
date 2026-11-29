@@ -3,7 +3,7 @@
   "density": 3,
   "size": { "width": 288, "height": 96 },
   "anchor": { "x": 144, "y": 92 },
-  "windows": { "x": 51, "y": 17.333333333333332 },
+  "windows": { "x": 50, "y": 16.666666666666668 },
   "wheels": {
     "rear": { "x": 67.18, "y": 72.64 },
     "front": { "x": 224.76, "y": 72.64 },
@@ -37,11 +37,43 @@
     "body_cage": "cage",
     "body_light": "light"
   },
+  "cleanPanels": {
+    "base": "car_clean_base",
+    "paint": "car_clean_paint",
+    "tone": "car_clean_tone"
+  },
   "spoilers": {
     "spoiler_lip": { "paint": "car_spoiler_lip_paint" },
+    "spoiler_low": { "paint": "car_spoiler_low_paint" },
     "spoiler_wing": {
       "paint": "car_spoiler_wing_paint",
       "base": "car_spoiler_wing_base"
+    }
+  },
+  "bodyKits": {
+    "skirts_street": {
+      "paint": "car_kit_skirts_street_paint",
+      "trim": "car_kit_skirts_street_trim"
+    },
+    "skirts_track": {
+      "paint": "car_kit_skirts_track_paint",
+      "trim": "car_kit_skirts_track_trim"
+    },
+    "front_street": {
+      "paint": "car_kit_front_street_paint",
+      "trim": "car_kit_front_street_trim"
+    },
+    "front_track": {
+      "paint": "car_kit_front_track_paint",
+      "trim": "car_kit_front_track_trim"
+    },
+    "rear_street": {
+      "paint": "car_kit_rear_street_paint",
+      "trim": "car_kit_rear_street_trim"
+    },
+    "rear_track": {
+      "paint": "car_kit_rear_track_paint",
+      "trim": "car_kit_rear_track_trim"
     }
   }
 }

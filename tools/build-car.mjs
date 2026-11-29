@@ -401,12 +401,62 @@ const DOOR_LINE = X2([
   [296, 94],
 ]);
 const DUCKTAIL = X2([
-  [21, 50.4],
-  [22.6, 47.4],
-  [38, 47],
-  [48, 48.6],
-  [50, 50.6],
+  [17.5, 49],
+  [17.5, 43],
+  [20, 41],
+  [29, 42.5],
+  [42, 45],
+  [53, 47],
+  [56, 49],
 ]);
+const LOW_WING = [
+  [
+    [34, 74],
+    [104, 71],
+    [116, 75],
+    [105, 81],
+    [37, 84],
+    [29, 81],
+  ],
+  [
+    [48, 80],
+    [57, 80],
+    [60, 98],
+    [49, 98],
+  ],
+  [
+    [87, 79],
+    [96, 78],
+    [104, 98],
+    [94, 98],
+  ],
+];
+const BODY_KITS = {
+  skirts_street: {
+    panel: 'M267 229 Q423 234 611 229 L613 248 Q608 253 597 253 H284 Q275 253 272 248Z',
+    trim: 'M278 245 Q414 247 607 244 L604 249 H283Z',
+  },
+  skirts_track: {
+    panel: 'M265 224 Q295 230 326 230 H566 Q591 230 613 224 L613 251 L604 256 H276 L268 251Z',
+    trim: 'M274 243 H600 L614 248 L614 256 H275 L267 251Z',
+  },
+  front_street: {
+    panel: 'M737 207 Q786 205 833 194 Q839 209 832 233 L830 250 Q829 254 820 254 H733 L736 239Z',
+    trim: 'M769 225 Q791 223 813 218 Q818 218 817 224 L814 239 H766 Q764 233 769 225Z',
+  },
+  front_track: {
+    panel: 'M737 202 Q789 201 831 189 Q840 207 833 237 L836 254 L828 260 H731 L738 237Z',
+    trim: 'M746 213 Q778 222 806 214 L816 218 L809 241 H744Z M737 248 H829 L838 254 L837 259 H730Z',
+  },
+  rear_street: {
+    panel: 'M24 178 Q71 192 137 195 L143 236 L141 248 Q112 253 74 244 L32 232 Q22 228 23 212Z',
+    trim: 'M30 219 Q58 229 87 230 L94 239 L78 242 L36 231Z',
+  },
+  rear_track: {
+    panel: 'M24 176 Q75 190 136 191 L141 225 L145 247 L139 252 Q88 254 29 234 L23 224Z',
+    trim: 'M24 215 Q57 230 104 232 H140 L144 249 Q88 251 27 231Z M52 232 L58 231 L65 242 L59 240Z',
+  },
+};
 
 const dist = (x, y, cx) => Math.hypot(x + 0.5 - cx, y + 0.5 - AXY);
 
@@ -422,8 +472,32 @@ function along(points, x) {
 
 // ---------- Кузов ----------
 
-async function bodyMasks() {
+async function maskFromPath(path) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><path d="${path}"/></svg>`;
+  const pixels = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
+  const mask = new Mask();
+  for (let i = 0; i < mask.bits.length; i++) mask.bits[i] = pixels[i * 4 + 3] >= 128 ? 1 : 0;
+  return mask;
+}
+
+async function cleanSilhouette() {
+  const panels = await maskFromPath(
+    'M24 176 C24 168 27 164 31 160 L34 118 Q35 101 53 95 L119 95 Q135 95 147 92 ' +
+      'L266 48 Q279 41 301 39 Q400 30 471 45 Q482 47 490 54 L590 108 Q601 111 611 108 ' +
+      'Q714 116 783 136 Q823 147 826 158 L829 179 Q843 187 838 211 L831 231 ' +
+      'L831 252 Q831 255 824 255 H724 L619 249 H257 Q185 249 125 249 ' +
+      'Q84 248 40 234 Q25 230 25 218Z',
+  );
+  return panels.minus(...[AXR, AXF].map((x) => ellipseMask(x, AXY, ARCH_R, ARCH_R)));
+}
+
+async function bodyMasks(clean = false) {
   const m = await loadMaps();
+  if (clean) {
+    m.body = await cleanSilhouette();
+    for (const part of ['door', 'quarter', 'wind', 'rear', 'dark', 'marker'])
+      m[part] = m[part].minus(m[part].minus(m.body));
+  }
   // Обычный GT-R: под передним бампером — сплошная чёрная губа, сзади — чёрная кромка.
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++)
@@ -432,6 +506,10 @@ async function bodyMasks() {
   m.glass = m.side.or(m.wind, m.rear);
   m.vent = polyMask(LOWER_VENT);
   m.duct = polyMask(SIDE_DUCT);
+  if (clean) {
+    m.vent = m.vent.minus(m.vent.minus(m.body));
+    m.duct = m.duct.minus(m.duct.minus(m.body));
+  }
   m.tail = ellipseMask(TAIL.cx, TAIL.cy, TAIL.rx, TAIL.ry, TAIL.tilt);
   // Фара — крупнее чертёжной, но в пределах кузова.
   const head = polyMask(HEAD_BIG);
@@ -496,7 +574,7 @@ function paintTone(x, y, top) {
   return v;
 }
 
-function drawBody(m) {
+function drawBody(m, clean = false) {
   const paint = new Pix();
   const base = new Pix();
   const tone = new Pix();
@@ -507,9 +585,10 @@ function drawBody(m) {
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++)
       if (inPaint(x, y)) paint.set(x, y, gray(snap(paintTone(x, y, top))));
-  for (let x = 0; x < W; x += 2)
-    if (inPaint(x, 168) && paintTone(x, 167, top) > paintTone(x, 168, top))
-      paint.set(x, 168, gray(G.side));
+  if (!clean)
+    for (let x = 0; x < W; x += 2)
+      if (inPaint(x, 168) && paintTone(x, 167, top) > paintTone(x, 168, top))
+        paint.set(x, 168, gray(G.side));
 
   // 2. Блик под окнами.
   for (let y = 1; y < 128; y++)
@@ -528,20 +607,19 @@ function drawBody(m) {
       }
 
   // 4. Линии чертежа — швы: щель темнее, точка под ней на ступень светлее.
+  // Трассированные швы на старом кузове местами совпадают с грязным наружным краем.
+  const seam = (x, y) =>
+    m.lines.at(x, y) &&
+    (!clean ||
+      (m.body.at(x - 5, y) && m.body.at(x + 5, y) && m.body.at(x, y - 5) && m.body.at(x, y + 5)));
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
-      if (!m.lines.at(x, y) || !m.paint.at(x, y) || m.body.edge(x, y)) continue;
-      paint.set(x, y, gray(y > 196 ? G.low : G.dark));
+      if (!seam(x, y) || !m.paint.at(x, y) || m.body.edge(x, y)) continue;
+      paint.set(x, y, gray(y > 196 || clean ? G.low : G.dark));
     }
   for (let y = H - 2; y >= 0; y--)
     for (let x = 0; x < W; x++)
-      if (
-        y < 196 &&
-        m.lines.at(x, y) &&
-        m.paint.at(x, y) &&
-        inPaint(x, y + 1) &&
-        !m.lines.at(x, y + 1)
-      )
+      if (y < 196 && seam(x, y) && m.paint.at(x, y) && inPaint(x, y + 1) && !seam(x, y + 1))
         paint.set(x, y + 1, gray(brighter(paint.value(x, y + 1))));
 
   // 5. Основа: стёкла, рамки, оптика, пластик.
@@ -613,11 +691,7 @@ function windowLayers(m) {
   const tint = new Pix();
   const reflection = new Pix();
   const inside = (pane, x, y) =>
-    pane.at(x, y) &&
-    !pane.edge(x, y) &&
-    !m.lines.at(x, y) &&
-    !m.dark.at(x, y) &&
-    !m.body.edge(x, y);
+    pane.at(x, y) && !m.dark.at(x, y) && m.body.at(x, y) && !m.body.edge(x, y);
   const onDoor = (x, y) => inside(m.door, x, y);
   const onQuarter = (x, y) => inside(m.quarter, x, y);
 
@@ -942,6 +1016,10 @@ function layerSpoiler(kind, part, m) {
     if (part === 'paint') shadeShape(p, polyMask(DUCKTAIL), 0.84);
     return p;
   }
+  if (kind === 'low') {
+    shadeShape(p, polyMask(LOW_WING[0]).or(...LOW_WING.slice(1).map(polyMask)), 0.8);
+    return p;
+  }
   // Штатное крыло GT-R — с чертежа (класс wing в карте деталей).
   if (part === 'base') {
     for (let x = 44; x < 100; x++) for (const y of [102, 103]) p.set(x, y, '#000000', 90);
@@ -949,6 +1027,30 @@ function layerSpoiler(kind, part, m) {
   }
   shadeShape(p, m.wing, 0.86);
   return p;
+}
+
+async function layerBodyKit({ panel, trim }) {
+  const paint = new Pix();
+  const insert = new Pix();
+  const shell = await maskFromPath(panel);
+  for (let x = 0; x < W; x++) {
+    let top = 0;
+    while (top < H && !shell.at(x, top)) top++;
+    let bottom = top;
+    while (shell.at(x, bottom)) bottom++;
+    for (let y = top; y < bottom; y++) {
+      const t = (y - top) / (bottom - top);
+      const value = t < 0.13 ? 0.96 : t < 0.44 ? 0.86 : t < 0.78 ? 0.74 : 0.61;
+      paint.set(x, y, gray(shell.edge(x, y) ? G.out : value));
+    }
+  }
+  const opening = await maskFromPath(trim);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      if (!opening.at(x, y)) continue;
+      insert.set(x, y, !opening.at(x, y - 2) ? C.trimHi : y % 5 === 0 ? C.trim : C.outline);
+    }
+  return { paint, trim: insert };
 }
 
 // ---------- Кирпичи под передней осью ----------
@@ -1227,6 +1329,9 @@ async function main() {
   await save('car_glass_reflection', await reflection.png(region));
   await save('car_paint', await paint.png());
   await save('car_tone', await tone.png());
+  const clean = drawBody(await bodyMasks(true), true);
+  for (const [layer, pixels] of Object.entries(clean))
+    await save(`car_clean_${layer}`, await pixels.png());
   await save('car_headlight', await layerHeadlight(m).png());
   await save('car_brake', await layerBrake(m).png());
   await save('car_dirt', await layerDirt(m).png());
@@ -1234,8 +1339,13 @@ async function main() {
   for (const k of ['rust', 'cage', 'light'])
     await save(`car_overlay_${k}`, await layerOverlay(k, m).png());
   await save('car_spoiler_lip_paint', await layerSpoiler('lip', 'paint', m).png());
+  await save('car_spoiler_low_paint', await layerSpoiler('low', 'paint', m).png());
   await save('car_spoiler_wing_paint', await layerSpoiler('wing', 'paint', m).png());
   await save('car_spoiler_wing_base', await layerSpoiler('wing', 'base', m).png());
+  for (const [id, shape] of Object.entries(BODY_KITS)) {
+    for (const [layer, pixels] of Object.entries(await layerBodyKit(shape)))
+      await save(`car_kit_${id}_${layer}`, await pixels.png());
+  }
   await save('car_bricks', await layerBricks().png());
   for (const [id, t] of Object.entries(TIRE_KINDS))
     for (const [size, r] of Object.entries(RIM_SIZE))
@@ -1271,10 +1381,18 @@ async function main() {
     archGap: +((ARCH_R - TIRE_R) / 3).toFixed(2),
     noTires: { tire: 'old', rim: 'steelOld' },
     overlays: { body_rusty: 'rust', body_cage: 'cage', body_light: 'light' },
+    cleanPanels: { base: 'car_clean_base', paint: 'car_clean_paint', tone: 'car_clean_tone' },
     spoilers: {
       spoiler_lip: { paint: 'car_spoiler_lip_paint' },
+      spoiler_low: { paint: 'car_spoiler_low_paint' },
       spoiler_wing: { paint: 'car_spoiler_wing_paint', base: 'car_spoiler_wing_base' },
     },
+    bodyKits: Object.fromEntries(
+      Object.keys(BODY_KITS).map((id) => [
+        id,
+        { paint: `car_kit_${id}_paint`, trim: `car_kit_${id}_trim` },
+      ]),
+    ),
   };
   writeFileSync(`${ROOT}data/car.json`, await format(JSON.stringify(meta), { parser: 'json' }));
   console.log(`✓ ${Object.keys(files).length} файлов в public/assets/images/car, data/car.json`);
