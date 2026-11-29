@@ -1,5 +1,5 @@
 import { BaseScene } from './BaseScene.js';
-import { SCENES, SFX, AMB } from '../config/constants.js';
+import { SCENES, SFX, AMB, config } from '../config/constants.js';
 import { StoryStage } from '../systems/StoryStage.js';
 import { audio } from '../systems/AudioManager.js';
 import { formatSeconds, getTest } from '../systems/simulate.js';
@@ -10,8 +10,8 @@ import { webButton } from '../ui/components.js';
 import { t } from '../systems/strings.js';
 import { drawGarageRoom, placeGarageCar } from './garageBackdrop.js';
 
-// Машина в левой части экрана, под своей лампой; итог — справа.
-const STAGE = { carX: 196, groundY: 248, scale: 1.1 };
+// Машина слева на бетонном полу, итог — справа.
+const STAGE = { carX: 196, groundY: config.garage.groundY, scale: 1.1 };
 
 /** Провал из-за езды: сборка годится, нужно проехать иначе. */
 const DRIVING = ['driving', 'rough', 'jump', 'short', 'tireBurst', 'impactTire', 'engineImpact'];

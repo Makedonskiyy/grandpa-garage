@@ -76,6 +76,7 @@ class AudioManager {
     if (old) this.#fade(old, 0, () => old.destroy());
     if (!this.#has(key)) return;
     this.music = this.game.sound.add(key, { loop: true, volume: 0 });
+    this.music.setVolume(0);
     this.music.play();
     this.#fade(this.music, effectiveVolume('music') * (BASE[key] ?? 1));
   }
@@ -98,6 +99,7 @@ class AudioManager {
     if (old) this.#fade(old, 0, () => old.destroy());
     if (!key || !this.#has(key)) return;
     this.amb = this.game.sound.add(key, { loop: true, volume: 0 });
+    this.amb.setVolume(0);
     this.amb.play();
     this.#fade(this.amb, effectiveVolume('sfx') * (BASE[key] ?? 1));
   }

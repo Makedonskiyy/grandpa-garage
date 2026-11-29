@@ -56,12 +56,12 @@ export class TrialScene extends BaseScene {
   create() {
     this.enter();
     audio.playMusic(MUSIC.DRIVE);
-    this.ambience = AMB.ROAD;
-    audio.playAmbience(this.ambience);
 
     // Карта из выбора в гараже: грунтовка, автодром или бесконечная объездная.
     this.test = getTest(gameState.trialMap ?? 'trial');
     this.theme = this.test.mode;
+    this.ambience = { free: AMB.BYPASS, track: AMB.TOWN }[this.theme] ?? AMB.ROAD;
+    audio.playAmbience(this.ambience);
     this.loop = Boolean(this.test.track.loop);
     const auto = getSettings().gearbox === 'auto';
     this.run = createRun(this.test.id, gameState.build, { condition: gameState.car, auto });
@@ -72,7 +72,7 @@ export class TrialScene extends BaseScene {
     this.spin = 0;
 
     if (this.theme === 'free') {
-      // Объездная — свой бесконечный лес у каждого игрока.
+      // Объездная — открытая загородная дорога со своей генерацией у каждого игрока.
       this.world = new BypassWorld(this, { seed: gameState.flags.worldSeed ?? 1, ppm: PPM });
     } else if (this.theme === 'track') {
       // Площадка в городке — дневной городок с хрущёвками, тоже свой у каждого игрока.

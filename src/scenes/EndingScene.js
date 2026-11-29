@@ -1,6 +1,6 @@
 import partsData from '../../data/parts.json';
 import { BaseScene } from './BaseScene.js';
-import { SCENES, MUSIC, AMB } from '../config/constants.js';
+import { SCENES, MUSIC, AMB, config } from '../config/constants.js';
 import { drawGarageRoom, placeGarageCar } from './garageBackdrop.js';
 import { StoryStage } from '../systems/StoryStage.js';
 import { audio } from '../systems/AudioManager.js';
@@ -10,8 +10,8 @@ import { el } from '../ui/dom.js';
 import { webButton } from '../ui/components.js';
 import { t } from '../systems/strings.js';
 
-// Победившая машина в центре под лампой — как в гараже, только крупнее итогов.
-const STAGE = { carX: 320, groundY: 248, scale: 1.3 };
+// Победившая машина в центре, итоги внизу.
+const STAGE = { carX: 320, groundY: config.garage.groundY, scale: 1.3 };
 
 /** Победившая машина, итог заезда и переход к титрам. */
 export class EndingScene extends BaseScene {

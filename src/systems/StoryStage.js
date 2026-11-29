@@ -65,12 +65,21 @@ const FALLBACKS = {
   black: (scene, c) =>
     c.add(scene.add.rectangle(0, 0, WORLD.width, WORLD.height, 0x000000).setOrigin(0)),
   // Гараж деда: машина под чехлом в свете лампы.
-  garage_cover: (scene, c) => c.add(scene.add.image(0, 0, 'bg_menu').setOrigin(0)),
+  garage_cover: (scene, c) =>
+    c.add(scene.add.image(0, 0, 'bg_menu').setOrigin(0).setDisplaySize(WORLD.width, WORLD.height)),
   // Тот же гараж общим планом.
-  garage_room: (scene, c) => c.add(scene.add.image(0, 0, 'bg_garage').setOrigin(0)),
+  garage_room: (scene, c) =>
+    c.add(
+      scene.add.image(0, 0, 'bg_garage').setOrigin(0).setDisplaySize(WORLD.width, WORLD.height),
+    ),
   // Верстак со стеллажом крупнее — здесь лежит записка.
   workbench: (scene, c) => {
-    c.add(scene.add.image(0, 0, 'bg_garage').setOrigin(0).setScale(1.8));
+    c.add(
+      scene.add
+        .image(0, 0, 'bg_garage')
+        .setOrigin(0)
+        .setDisplaySize(WORLD.width * 1.8, WORLD.height * 1.8),
+    );
     c.add(scene.add.rectangle(0, 0, WORLD.width, WORLD.height, 0x000000, 0.25).setOrigin(0));
   },
 };
@@ -251,7 +260,7 @@ export class StoryStage {
     this.#focus(line.who);
     this.layer.dataset.kind = line.kind;
     this.#layout(line);
-    this.voicedLine = line.kind === 'speech' && playVoice(`story-${line.id}`);
+    this.voicedLine = playVoice(`story-${line.id}`);
     this.#startTyping();
   }
 

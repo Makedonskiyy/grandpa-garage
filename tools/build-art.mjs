@@ -2,7 +2,7 @@
 /**
  * build-art — пересобирает все пиксельные арты.
  *
- * 1. Записи из art/art.json (фоны меню и гаража) — через tools/pixelize.mjs.
+ * 1. Фоны меню и гаража из локальных фотографий, когда они доступны.
  * 2. Фоны сцен истории из data/story-backgrounds.json: если лежит исходник
  *    art/source/story/<ключ>.(jpg|jpeg|png|webp), из него собирается
  *    public/assets/images/story/<ключ>.png и фон прописывается в data/assets.json.
@@ -30,9 +30,20 @@ const run = (source, output, args = {}) => {
   });
 };
 
-for (const item of art.items) {
-  if (filter && !item.output.includes(filter)) continue;
-  run(item.source, item.output, item.args);
+const roomBackgrounds = [
+  { script: 'build-menu-bg.mjs', output: 'menu_garage.png', sources: ['фон.jpg'] },
+  {
+    script: 'build-garage-bg.mjs',
+    output: 'garage_room.png',
+    sources: ['гараж1.jpg', 'гараж.jpg', 'garage.jpeg', 'garage.jpg'],
+  },
+];
+for (const { script, output, sources } of roomBackgrounds) {
+  if (filter && !output.includes(filter)) continue;
+  const source = sources.find((path) => existsSync(`${root}${path}`));
+  if (source) {
+    execFileSync(process.execPath, [`tools/${script}`, source], { cwd: root, stdio: 'inherit' });
+  }
 }
 
 // ---------- Фоны сцен истории ----------

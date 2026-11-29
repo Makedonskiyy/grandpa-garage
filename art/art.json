@@ -1,20 +1,5 @@
 {
-  "$comment": "Исходники артов → готовые пиксельные файлы игры. Пересборка: npm run art. items — фон меню (фон гаража собирает npm run garage-bg из art/source/garage_tuning.jpg); фоны сцен истории берутся из data/story-backgrounds.json (исходники в art/source/story), их параметры — storyDefaults и story.<ключ>.",
-  "items": [
-    {
-      "source": "art/source/menu_garage.jpg",
-      "output": "public/assets/images/bg/menu_garage.png",
-      "args": {
-        "pixel": 2,
-        "colors": 64,
-        "contrast": 1.1,
-        "saturation": 1.15,
-        "sharpen": 1.2,
-        "save-palette": "art/palettes/garage.json",
-        "brightness": 1.25
-      }
-    }
-  ],
+  "$comment": "Фоны меню и гаража собираются командами npm run menu-bg и npm run garage-bg. Параметры сцен истории для npm run art задаются в storyDefaults и story.<ключ>.",
   "storyDefaults": {
     "pixel": 2,
     "colors": 64,

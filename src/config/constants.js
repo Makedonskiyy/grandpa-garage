@@ -80,6 +80,8 @@ export const AMB = Object.freeze({
   COOP: 'amb_coop_day',
   GARAGE: 'amb_garage_inside',
   ROAD: 'amb_road',
+  BYPASS: 'amb_bypass',
+  TOWN: 'amb_town',
   NIGHT: 'amb_night',
   DAWN: 'amb_dawn',
 });

@@ -78,8 +78,7 @@
   },
   "garage": {
     "carX": 320,
-    "groundY": 248,
-    "carScale": 1.16,
-    "wallY": 216
+    "groundY": 280,
+    "carScale": 1.3
   }
 }
