@@ -9,6 +9,17 @@ export function buildRivalCar(scene, { x, y, scale = 1 }) {
   const rig = scene.add.container(x, y).setScale(scale);
   const axes = [1015, 3565].map((mm) => mm * unitsPerMm - coupeLength / 2);
   rig.add(groundShadow(scene, coupeLength, axes));
+  // Inner liners sit behind the tyres and follow the sprung body.
+  const liners = scene.add.graphics().fillStyle(0x171b20);
+  axes.forEach((x, i) => {
+    const radius = (i ? 321.65 : 317.9) * unitsPerMm;
+    liners.beginPath();
+    liners.arc(x, -radius, radius + 2.2, Math.PI, 2 * Math.PI);
+    liners.lineTo(x + radius, -radius + 7);
+    liners.lineTo(x - radius, -radius + 7);
+    liners.closePath().fillPath();
+  });
+  rig.add(liners);
   const wheels = axes.map((axle, i) => {
     const radiusMm = i ? 321.65 : 317.9;
     const radius = radiusMm * unitsPerMm;
@@ -34,6 +45,7 @@ export function buildRivalCar(scene, { x, y, scale = 1 }) {
     stepSuspension(suspension, dt, Math.max(-12, Math.min(12, (nextSpeed - speed) / dt)));
     speed = nextSpeed;
     const pose = bodyPose(suspension);
+    liners.setPosition(0, pose.y).setRotation(pose.pitch);
     body.y = pose.y;
     body.rotation = pose.pitch;
     for (const w of wheels) {
