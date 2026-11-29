@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { buildRoomBackground } from './build-room-background.mjs';
 
 const root = new URL('..', import.meta.url);
-const sources = ['гараж.jpg', 'garage.jpeg', 'garage.jpg'].map((name) =>
+const sources = ['гараж1.jpg', 'гараж.jpg', 'garage.jpeg', 'garage.jpg'].map((name) =>
   fileURLToPath(new URL(name, root)),
 );
 const photo = process.argv[2] ?? sources.find(existsSync);

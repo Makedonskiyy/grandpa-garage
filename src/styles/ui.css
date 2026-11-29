@@ -154,7 +154,7 @@
   left: 87px;
   top: 96px;
   height: 96px;
-  filter: drop-shadow(0 2px 2px rgb(9 8 7 / 0.84)) drop-shadow(0 7px 13px rgb(9 8 7 / 0.64));
+  filter: drop-shadow(0 3px 8px rgb(9 8 7 / 0.72)) drop-shadow(0 6px 20px rgb(9 8 7 / 0.56));
   user-select: none;
   pointer-events: none;
 }

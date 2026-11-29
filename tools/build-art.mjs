@@ -35,7 +35,7 @@ const roomBackgrounds = [
   {
     script: 'build-garage-bg.mjs',
     output: 'garage_room.png',
-    sources: ['гараж.jpg', 'garage.jpeg', 'garage.jpg'],
+    sources: ['гараж1.jpg', 'гараж.jpg', 'garage.jpeg', 'garage.jpg'],
   },
 ];
 for (const { script, output, sources } of roomBackgrounds) {

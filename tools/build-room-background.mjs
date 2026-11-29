@@ -2,8 +2,8 @@ import sharp from 'sharp';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = new URL('..', import.meta.url);
-// Три точки на каждую точку прежнего арта 320×180.
-const SIZE = { width: 960, height: 540 };
+// Единая сетка 16:9 для меню и гаража.
+const SIZE = { width: 832, height: 468 };
 
 export async function buildRoomBackground(source, filename, { brightness, fit = 'cover' }) {
   const output = fileURLToPath(new URL('public/assets/images/bg/' + filename, ROOT));
