@@ -780,67 +780,26 @@ function layerBrake(m) {
   return p;
 }
 
-/** Две чаши в тёмном корпусе под общим стеклом. Все ступени тонируются одним цветом. */
+/** Светлые ступени у верхней кромки, широкие грани отражателей и тёмный низ линзы. */
 function layerHeadlight(m) {
   const p = new Pix();
   const glass = m.head.minus(m.turn);
   const clear = (x, y) =>
     glass.at(x, y) && !m.head.edge(x, y) && Math.abs(x + 0.5 - HEAD_DIVIDER) >= 0.9;
-  const bowls = polyMask([
-    [770, 154],
-    [782, 155],
-    [785, 158],
-    [785, 168],
-    [782, 172],
-    [773, 171],
-    [770, 166],
+  const reflectors = polyMask([
+    [770, 156],
+    [783, 157],
+    [785, 164],
+    [780, 166],
+    [771, 164],
   ]).or(
     polyMask([
-      [794, 156],
-      [806, 157],
-      [813, 161],
-      [817, 167],
-      [816, 172],
-      [810, 174],
-      [799, 172],
-      [793, 168],
-    ]),
-  );
-  const recesses = polyMask([
-    [772, 157],
-    [782, 158],
-    [783, 166],
-    [780, 169],
-    [775, 169],
-    [772, 165],
-  ]).or(
-    polyMask([
-      [796, 159],
-      [806, 160],
-      [812, 164],
-      [814, 168],
-      [812, 171],
-      [801, 170],
-      [795, 166],
-    ]),
-  );
-  const facets = polyMask([
-    [773, 161],
-    [781, 161],
-    [782, 164],
-    [778, 164],
-    [775, 167],
-    [773, 165],
-  ]).or(
-    polyMask([
-      [796, 163],
-      [804, 164],
-      [811, 162],
-      [813, 165],
-      [808, 167],
-      [806, 169],
-      [800, 168],
-      [797, 166],
+      [790, 158],
+      [807, 160],
+      [816, 165],
+      [818, 169],
+      [809, 168],
+      [791, 164],
     ]),
   );
   for (let x = 756; x < 825; x++) {
@@ -849,15 +808,13 @@ function layerHeadlight(m) {
     for (let y = top; y < 178; y++) {
       if (!clear(x, y)) continue;
       const depth = y - top;
-      let value = depth < 5 ? 0.47 : depth < 14 ? 0.34 : 0.21;
-      if (bowls.at(x, y)) value = recesses.at(x, y) ? 0.41 : y < 163 ? 0.8 : 0.58;
-      if (facets.at(x, y)) {
-        const rib = Math.floor((x + (y >> 1)) / 2) % 2 === 0;
-        value = y < 164 ? (rib ? 0.91 : 0.72) : rib ? 0.68 : 0.53;
-      }
-      // Ступенчатый блик верхней кромки стекла, с разрывом у перегородки.
-      if ((depth === 1 || depth === 2) && x >= 773 && x < 816) value = 0.94;
-      if (y >= 175) value = 0.18;
+      let value =
+        depth < 3 ? 0.98 : depth < 8 ? 0.82 : depth < 15 ? 0.64 : depth < 21 ? 0.44 : 0.28;
+      if (reflectors.at(x, y)) value = Math.max(value, 0.84);
+      // Короткие ребра на отражателях и косой блик на обеих секциях.
+      if (reflectors.at(x, y) && x % 5 === 1) value = 0.72;
+      if (Math.abs(x - 2 * y + 474) < 1.4 && depth >= 3 && depth < 15) value = 0.97;
+      if (y >= 173 && depth >= 16) value = 0.26;
       p.set(x, y, gray(value));
     }
   }
