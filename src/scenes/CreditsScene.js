@@ -25,7 +25,7 @@ export class CreditsScene extends BaseScene {
     audio.playMusic(MUSIC.ENDING);
     this.ambience = AMB.DAWN;
     audio.playAmbience(this.ambience);
-    this.add.image(0, 0, 'bg_menu').setOrigin(0);
+    this.add.image(0, 0, 'bg_menu').setOrigin(0).setDisplaySize(WORLD.width, WORLD.height);
     this.add.rectangle(0, 0, WORLD.width, WORLD.height, 0x000000, 0.72).setOrigin(0);
 
     const roll = el(
