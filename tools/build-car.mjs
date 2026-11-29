@@ -381,10 +381,7 @@ const HEAD_BIG = [
   [756.6, 151.2],
 ];
 // Секции фары (по x) и блики ламп — как на чертёжной фаре, только крупнее.
-const LAMPS = [
-  { glint: [779, 160], spread: [13, 14] },
-  { glint: [803, 162], spread: [22, 13] },
-];
+const LAMPS = [{ glint: [779, 160] }, { glint: [803, 162] }];
 const MIRROR_BOX = { x0: 490, x1: 526, y0: 92, y1: 114 };
 // Плечо и линия двери — для полос света (сами линии рисует чертёж).
 const SHOULDER = X2([
@@ -431,30 +428,42 @@ const LOW_WING = [
     [94, 98],
   ],
 ];
+// Каждый вариант начинается с общей линии разъёма со штатной панелью.
+const KIT_SEAMS = {
+  skirts: 'M249 231 Q408 235 624 231',
+  frontBumper: 'M717 193 Q778 196 839 195',
+  rearBumper: 'M22 199 Q79 204 154 197',
+};
 const BODY_KITS = {
   skirts_street: {
-    panel: 'M267 229 Q423 234 611 229 L613 248 Q608 253 597 253 H284 Q275 253 272 248Z',
-    trim: 'M278 245 Q414 247 607 244 L604 249 H283Z',
+    slot: 'skirts',
+    lower: 'L624 247 Q619 251 610 251 H267 Q256 251 249 247Z',
+    trim: '',
   },
   skirts_track: {
-    panel: 'M265 224 Q295 230 326 230 H566 Q591 230 613 224 L613 251 L604 256 H276 L268 251Z',
-    trim: 'M274 243 H600 L614 248 L614 256 H275 L267 251Z',
+    slot: 'skirts',
+    lower: 'L624 246 Q623 254 614 255 H262 Q252 255 249 249Z',
+    trim: 'M255 250 H618 L615 255 H262Z',
   },
   front_street: {
-    panel: 'M737 207 Q786 205 833 194 Q839 209 832 233 L830 250 Q829 254 820 254 H733 L736 239Z',
-    trim: 'M769 225 Q791 223 813 218 Q818 218 817 224 L814 239 H766 Q764 233 769 225Z',
+    slot: 'frontBumper',
+    lower: 'Q841 206 833 230 L831 244 Q830 252 817 253 H717Z',
+    trim: 'M787 222 Q806 222 825 216 L824 225 Q823 234 815 235 H784 Q780 231 787 222Z',
   },
   front_track: {
-    panel: 'M737 202 Q789 201 831 189 Q840 207 833 237 L836 254 L828 260 H731 L738 237Z',
-    trim: 'M746 213 Q778 222 806 214 L816 218 L809 241 H744Z M737 248 H829 L838 254 L837 259 H730Z',
+    slot: 'frontBumper',
+    lower: 'Q841 211 832 237 L835 251 Q833 256 824 257 H717Z',
+    trim: 'M775 223 Q802 223 825 216 L824 232 Q821 238 813 239 H771 Q765 235 775 223Z M733 253 H834 L828 257 H733Z',
   },
   rear_street: {
-    panel: 'M24 178 Q71 192 137 195 L143 236 L141 248 Q112 253 74 244 L32 232 Q22 228 23 212Z',
-    trim: 'M30 219 Q58 229 87 230 L94 239 L78 242 L36 231Z',
+    slot: 'rearBumper',
+    lower: 'L154 247 Q96 249 42 234 Q25 230 24 216Z',
+    trim: '',
   },
   rear_track: {
-    panel: 'M24 176 Q75 190 136 191 L141 225 L145 247 L139 252 Q88 254 29 234 L23 224Z',
-    trim: 'M24 215 Q57 230 104 232 H140 L144 249 Q88 251 27 231Z M52 232 L58 231 L65 242 L59 240Z',
+    slot: 'rearBumper',
+    lower: 'L154 250 Q97 252 39 236 Q26 232 24 217Z',
+    trim: 'M30 229 Q78 243 146 244 L145 250 Q76 249 39 237Z',
   },
 };
 
@@ -823,22 +832,20 @@ function layerBrake(m) {
   return p;
 }
 
-/** Полупрозрачный свет внутри стекла. К краям линзы и к перегородке оттенок затухает. */
+/** Оттенок задаётся для всей фактуры линз, включая тёмную нижнюю часть отражателя. */
 function layerHeadlight(m) {
   const p = new Pix();
-  const inGlass = (x, y) => m.head.at(x, y) && !m.turn.at(x, y);
-  const lampFalloff = LAMPS.map(({ glint: [x, y], spread: [rx, ry] }) => ellipseK(x, y, rx, ry));
+  const lampFalloff = LAMPS.map(({ glint: [x, y] }) => ellipseK(x, y, 5, 4));
   for (let y = 145; y < 180; y++)
     for (let x = 756; x < 825; x++) {
-      if (!inGlass(x, y)) continue;
+      if (!m.head.at(x, y) || m.head.edge(x, y) || m.turn.at(x, y)) continue;
+      if (Math.abs(x + 0.5 - HEAD_DIVIDER) < 0.9) continue;
+      const t = Math.max(0, Math.min(1, (y - 149) / 27));
+      const gradient = 0.94 - t * 0.65;
       const k = lampFalloff[x < HEAD_DIVIDER ? 0 : 1](x, y);
-      if (k >= 1) continue;
-      // Чем ближе к рамке, тем больше виден исходный хром. Накладка не закрывает поворотник.
-      const nearby = [inGlass(x - 3, y), inGlass(x + 3, y), inGlass(x, y - 3), inGlass(x, y + 3)];
-      const contour = nearby.filter(Boolean).length / nearby.length;
-      const divider = Math.min(1, Math.abs(x + 0.5 - HEAD_DIVIDER) / 4);
-      const alpha = 178 * (1 - k * k) ** 2 * contour * divider;
-      p.set(x, y, '#ffffff', alpha);
+      const glint = Math.max(0, 1 - k * k) * 0.22;
+      const streak = Math.abs(x - 2 * y + 474) < 1.5 && t < 0.7 ? 0.18 : 0;
+      p.set(x, y, gray(Math.min(1, gradient + glint + streak)));
     }
   return p;
 }
@@ -1029,10 +1036,13 @@ function layerSpoiler(kind, part, m) {
   return p;
 }
 
-async function layerBodyKit({ panel, trim }) {
+async function layerBodyKit({ slot, lower, trim }) {
   const paint = new Pix();
   const insert = new Pix();
-  const shell = await maskFromPath(panel);
+  const panel = `${KIT_SEAMS[slot]} ${lower}`;
+  const shell = (await maskFromPath(panel)).minus(
+    ...[AXR, AXF].map((x) => ellipseMask(x, AXY, ARCH_R, ARCH_R)),
+  );
   for (let x = 0; x < W; x++) {
     let top = 0;
     while (top < H && !shell.at(x, top)) top++;
@@ -1040,15 +1050,16 @@ async function layerBodyKit({ panel, trim }) {
     while (shell.at(x, bottom)) bottom++;
     for (let y = top; y < bottom; y++) {
       const t = (y - top) / (bottom - top);
-      const value = t < 0.13 ? 0.96 : t < 0.44 ? 0.86 : t < 0.78 ? 0.74 : 0.61;
-      paint.set(x, y, gray(shell.edge(x, y) ? G.out : value));
+      const value = y === bottom - 1 ? G.out : 0.67 + 0.21 * Math.sin(Math.PI * t);
+      paint.set(x, y, gray(value));
     }
   }
+  if (!trim) return { paint, trim: insert };
   const opening = await maskFromPath(trim);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
-      if (!opening.at(x, y)) continue;
-      insert.set(x, y, !opening.at(x, y - 2) ? C.trimHi : y % 5 === 0 ? C.trim : C.outline);
+      if (!opening.at(x, y) || !paint.has(x, y)) continue;
+      insert.set(x, y, !opening.at(x, y - 2) ? C.trimHi : C.trim);
     }
   return { paint, trim: insert };
 }
@@ -1393,6 +1404,11 @@ async function main() {
         { paint: `car_kit_${id}_paint`, trim: `car_kit_${id}_trim` },
       ]),
     ),
+    bodyKitCuts: {
+      skirts: `${KIT_SEAMS.skirts} H625 V270 H249Z`,
+      frontBumper: `${KIT_SEAMS.frontBumper} L851 192 V270 H717Z`,
+      rearBumper: `${KIT_SEAMS.rearBumper} V270 H15 V199Z`,
+    },
   };
   writeFileSync(`${ROOT}data/car.json`, await format(JSON.stringify(meta), { parser: 'json' }));
   console.log(`✓ ${Object.keys(files).length} файлов в public/assets/images/car, data/car.json`);

@@ -443,15 +443,9 @@ export class CarRig extends Phaser.GameObjects.Container {
     const L = this.layers;
     const paint = colorOf('paint', looks.paint);
 
-    const clean = build.body === 'body_cage' || build.body === 'body_light';
-    for (const key of Object.keys(car.cleanPanels))
-      L[key].setTexture(clean ? car.cleanPanels[key] : `car_${key}`);
+    this.#applyBodyShell(build);
     L.paint.setTint(paint);
     this.setWindowTint(looks);
-
-    const overlayKind = car.overlays[build.body];
-    L.overlay.setVisible(Boolean(overlayKind));
-    if (overlayKind) L.overlay.setTexture(`car_overlay_${overlayKind}`);
 
     for (const slot of KIT_SLOTS) {
       const kit = car.bodyKits[build[slot]];
@@ -469,7 +463,7 @@ export class CarRig extends Phaser.GameObjects.Container {
     L.wingBase.setVisible(Boolean(spoiler?.base));
 
     const lightColor = colorOf('headlight', looks.headlight);
-    L.headlight.setTint(lightColor);
+    this.#tintHeadlight(lightColor);
     this.beam.setTint(lightColor);
     this.headlightGlow.setTint(lightColor);
 
@@ -500,10 +494,87 @@ export class CarRig extends Phaser.GameObjects.Container {
     return this;
   }
 
+  #canvasLayer(name, source) {
+    this.canvasLayers ??= new Map();
+    if (!this.canvasLayers.has(name)) {
+      const { textures } = this.scene;
+      const key = `car_${name}_${Phaser.Utils.String.UUID()}`;
+      const canvas = textures.createCanvas(key, source.width, source.height);
+      canvas.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      this.canvasLayers.set(name, canvas);
+      this.once(Phaser.GameObjects.Events.DESTROY, () => textures.remove(key));
+    }
+    return this.canvasLayers.get(name);
+  }
+
+  #applyBodyShell(build) {
+    const installed = KIT_SLOTS.filter((slot) => car.bodyKits[build[slot]]);
+    const shellKey = [build.body, ...installed].join(':');
+    if (this.shellKey === shellKey) return;
+    this.shellKey = shellKey;
+
+    const clean = build.body === 'body_cage' || build.body === 'body_light';
+    const keys = clean
+      ? { ...car.cleanPanels }
+      : { base: 'car_base', paint: 'car_paint', tone: 'car_tone' };
+    const overlay = car.overlays[build.body];
+    this.layers.overlay.setVisible(Boolean(overlay));
+    if (overlay) keys.overlay = `car_overlay_${overlay}`;
+
+    const cuts = installed.map((slot) => new Path2D(car.bodyKitCuts[slot]));
+    for (const [layer, key] of Object.entries(keys)) {
+      if (!cuts.length) {
+        this.layers[layer].setTexture(key);
+        continue;
+      }
+      const source = this.scene.textures.get(key).getSourceImage();
+      const canvas = this.#canvasLayer(layer, source);
+      const ctx = canvas.getContext();
+      ctx.clearRect(0, 0, source.width, source.height);
+      ctx.drawImage(source, 0, 0);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      for (const cut of cuts) ctx.fill(cut);
+      ctx.restore();
+      canvas.refresh();
+      this.layers[layer].setTexture(canvas.key);
+    }
+  }
+
+  #tintHeadlight(color = 0xffffff) {
+    const channels = Phaser.Display.Color.IntegerToRGB(color);
+    // Нейтральная составляющая оставляет читаемые блики у насыщенных цветов.
+    const tint = Phaser.Display.Color.GetColor(
+      Math.round(71 + channels.r * 0.72),
+      Math.round(71 + channels.g * 0.72),
+      Math.round(71 + channels.b * 0.72),
+    );
+    const layer = this.layers.headlight;
+    if (this.scene.game.renderer.type !== Phaser.CANVAS) {
+      layer.setTint(tint);
+      return;
+    }
+    if (this.lensTint === tint) return;
+    this.lensTint = tint;
+    const source = this.scene.textures.get('car_headlight').getSourceImage();
+    const canvas = this.#canvasLayer('lens', source);
+    const ctx = canvas.getContext();
+    ctx.clearRect(0, 0, source.width, source.height);
+    ctx.drawImage(source, 0, 0);
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = `#${tint.toString(16).padStart(6, '0')}`;
+    ctx.fillRect(0, 0, source.width, source.height);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(source, 0, 0);
+    ctx.restore();
+    canvas.refresh();
+    layer.setTexture(canvas.key);
+  }
+
   setHeadlightPreview(on) {
     this.beam.setVisible(this.night || on).setAlpha(this.night ? 0.85 : 0.62);
-    this.layers.headlight.setAlpha(this.night || on ? 1 : 0.72);
-    this.headlightGlow.setAlpha(this.night ? 0.62 : on ? 0.46 : 0.15);
+    this.headlightGlow.setAlpha(this.night ? 0.57 : on ? 0.37 : 0.1);
   }
 
   deflateTire(axle) {

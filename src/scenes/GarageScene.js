@@ -573,7 +573,10 @@ export class GarageScene extends BaseScene {
       group.slots.length > 1
         ? el(
             'div',
-            { class: 'gside__tabs', role: 'tablist' },
+            {
+              class: `gside__tabs${tileId === 'engine' ? ' gside__tabs--engine' : ''}`,
+              role: 'tablist',
+            },
             group.slots.map((sid) =>
               el(
                 'button',

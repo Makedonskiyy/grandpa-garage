@@ -75,5 +75,10 @@
       "paint": "car_kit_rear_track_paint",
       "trim": "car_kit_rear_track_trim"
     }
+  },
+  "bodyKitCuts": {
+    "skirts": "M249 231 Q408 235 624 231 H625 V270 H249Z",
+    "frontBumper": "M717 193 Q778 196 839 195 L851 192 V270 H717Z",
+    "rearBumper": "M22 199 Q79 204 154 197 V270 H15 V199Z"
   }
 }
