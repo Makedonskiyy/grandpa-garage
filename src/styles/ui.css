@@ -940,10 +940,9 @@ kbd {
   width: 600px;
   height: 800px;
   opacity: 0;
-  /* Выход на сцену с лёгким перелётом и возвратом — живее, чем ровный сдвиг. */
   transition:
-    opacity 450ms var(--ui-ease),
-    transform 700ms cubic-bezier(0.34, 1.32, 0.64, 1);
+    opacity 360ms var(--ui-ease),
+    transform 500ms var(--ui-ease);
 }
 
 .story__actor--left {
@@ -979,21 +978,8 @@ kbd {
 .story__body {
   width: 100%;
   height: 100%;
-  transform: scaleX(var(--flip, 1)) translateY(var(--lift, 0));
-  transition:
-    transform 450ms var(--ui-ease),
-    filter 450ms var(--ui-ease);
-}
-
-/* Вступил в разговор — короткий подскок (свойство translate складывается с transform). */
-.story__body.is-hop {
-  animation: story-hop 460ms var(--ui-ease);
-}
-
-@keyframes story-hop {
-  35% {
-    translate: 0 -18px;
-  }
+  transform: scaleX(var(--flip, 1));
+  transition: filter 350ms var(--ui-ease);
 }
 
 /* Справа персонаж отражён — смотрит на собеседника. */
@@ -1002,39 +988,15 @@ kbd {
 }
 
 .story__actor.is-listening .story__body {
-  --lift: 24px;
-  filter: brightness(0.5) saturate(0.8);
+  filter: brightness(0.66) saturate(0.85);
 }
 
 .story__sprite {
   width: 100%;
   height: 100%;
   background-repeat: no-repeat;
-  background-size: 300% 100%;
   background-position: 0 0;
   image-rendering: pixelated;
-  animation: story-breathe 3.2s ease-in-out infinite alternate;
-}
-
-@keyframes story-breathe {
-  to {
-    transform: translateY(-4px);
-  }
-}
-
-/* Пока печатается реплика — говорящий чуть покачивается в такт речи. */
-.story__actor.is-talking .story__sprite {
-  animation: story-talk 280ms ease-in-out infinite alternate;
-}
-
-@keyframes story-talk {
-  from {
-    transform: translateY(-2px);
-  }
-
-  to {
-    transform: translateY(-6px) rotate(0.4deg);
-  }
 }
 
 /* Дед — выцветшая фотография в рамке над окном реплики. */
@@ -1066,13 +1028,11 @@ kbd {
   height: 400px;
   background-color: #8c8172;
   filter: sepia(0.8) contrast(1.05) brightness(0.92);
-  animation: none;
 }
 
 /*
  * Окно реплики: широкая тёмная плашка у нижнего края, как субтитры в кино.
- * Имя говорящего — внутри окна, сверху, цветом говорящего не выделяется: кто говорит,
- * видно по подсвеченному персонажу. Текст — Literata, крупно; внизу справа — «дальше».
+ * Имя стоит у угла со стороны говорящего, кнопка остаётся справа.
  */
 .story__box {
   left: 50%;
@@ -1086,7 +1046,7 @@ kbd {
   align-items: end;
   border: 1px solid #64513d;
   border-top: 2px solid #946a42;
-  border-radius: 4px;
+  border-radius: 18px;
   background: linear-gradient(160deg, #29231c, #161310 70%);
   box-shadow: 0 14px 36px rgb(0 0 0 / 0.5);
   color: var(--ui-text);
@@ -1107,21 +1067,21 @@ kbd {
 
 .story__name {
   position: absolute;
-  left: 28px;
-  bottom: 100%;
+  left: -1px;
+  bottom: calc(100% - 8px);
   min-width: 134px;
-  padding: 9px 24px 8px 18px;
-  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%);
+  padding: 9px 24px 10px 18px;
+  border-radius: 12px 12px 12px 0;
   background: #e7b579;
   color: #241810;
   font: 750 24px/1.2 var(--font-ui);
 }
 
 .story__box--right .story__name {
-  right: 28px;
+  right: -1px;
   left: auto;
   padding-inline: 24px 18px;
-  clip-path: polygon(0 11px, 11px 0, 100% 0, 100% 100%, 0 100%);
+  border-radius: 12px 12px 0 12px;
   text-align: right;
 }
 
@@ -1139,23 +1099,28 @@ kbd {
   pointer-events: auto;
   min-width: 164px;
   min-height: 48px;
-  padding: 8px 10px;
+  padding: 8px 18px;
   border: 0;
-  border-bottom: 1px solid #997044;
-  background: transparent;
-  color: #f0c793;
+  border-radius: 12px;
+  background: #ecd5b4;
+  color: #281f18;
   font: 650 20px/1.2 var(--font-ui);
   cursor: pointer;
 }
 
 .story__next::after {
-  content: '→';
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
   margin-inline-start: 12px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
 }
 
 .story__next:hover {
-  color: #fff0d8;
-  border-color: currentColor;
+  background: #f4e3cc;
 }
 
 .story__next[hidden] {
@@ -1352,7 +1317,7 @@ kbd {
   max-width: 1000px;
   padding: 32px 54px;
   border: 1px solid rgb(241 213 176 / 0.19);
-  border-radius: 12px;
+  border-radius: 18px;
   background: rgb(26 22 18 / 0.94);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.38);
 }
@@ -1649,10 +1614,13 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .story__body.is-hop,
-  .story__actor.is-talking .story__sprite,
   .story__box {
     animation: none;
+  }
+
+  .story__actor,
+  .story__body {
+    transition: none;
   }
 }
 

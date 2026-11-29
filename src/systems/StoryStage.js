@@ -6,9 +6,8 @@
  *     (каждый новый фон — в другую сторону); поверх — атмосфера: снег на улице, пыль в луче
  *     света в гараже;
  *     у реплик без фона остаётся сцена, поверх которой идёт разговор (гараж, заезд);
- *   • персонажи (HTML) — слева и справа, по пояс; говорящий ярче и ближе, второй приглушён;
- *     выход на сцену, дыхание, моргание, рот двигается, пока печатается реплика;
- *     вступая в разговор, персонаж чуть подпрыгивает, пока говорит — покачивается;
+ *   • персонажи (HTML) — слева и справа, по пояс; говорящий ярче, второй приглушён;
+ *     плавный выход, моргание и смена кадров рта по ходу реплики;
  *     дед — старая выцветшая фотография в рамке (по ТЗ он уехал, его голос — записка);
  *   • окно реплики с именем говорящего; записка деда — бумага и почерк;
  *     дата — на чёрном экране, надпись — по центру.
@@ -33,7 +32,15 @@ import { t } from './strings.js';
 const cfg = config.dialog;
 const byId = new Map(story.lines.map((l) => [l.id, l]));
 const FRAME = Object.fromEntries(characters.frames.map((f, i) => [f, i]));
-const MOUTH_MS = 110;
+const MOUTH_MS = 90;
+const MOUTH_FRAMES = [
+  FRAME.talkSoft,
+  FRAME.talk,
+  FRAME.talkSoft,
+  FRAME.idle,
+  FRAME.talkSoft,
+  FRAME.idle,
+];
 const BG_FADE_MS = 800;
 const KEN_BURNS_MS = 18000;
 const NOTE_OPEN_MS = 640;
@@ -137,7 +144,6 @@ export class StoryStage {
     this.panDir = 1;
     this.cast = { left: null, right: null };
     this.actors = { left: null, right: null };
-    this.timers = [];
     this.resolve = null;
     this.voice = null;
 
@@ -241,7 +247,6 @@ export class StoryStage {
 
   destroy() {
     this.finish(false);
-    for (const t of this.timers) clearInterval(t);
     this.scene.input?.off('pointerdown', this.onPointer);
     window.removeEventListener('keydown', this.onKey);
     this.layer.remove();
@@ -517,6 +522,7 @@ export class StoryStage {
     if (prev) {
       prev.root.classList.add('is-leaving');
       clearInterval(prev.blink);
+      clearTimeout(prev.blinkReset);
       setTimeout(() => prev.root.remove(), 400);
     }
     this.cast[side] = id;
@@ -525,10 +531,13 @@ export class StoryStage {
 
     const sprite = el('div', {
       class: 'story__sprite',
-      style: { backgroundImage: `url(assets/images/characters/${id}.png)` },
+      style: {
+        backgroundImage: `url(assets/images/characters/${id}.png)`,
+        backgroundSize: `${characters.frames.length * 100}% 100%`,
+      },
     });
     const isPhoto = story.speakers[id]?.photo === true;
-    // Корень — выход на сцену, тело — фокус говорящего, спрайт — дыхание.
+    // Корень — выход на сцену, тело — фокус говорящего, спрайт — кадры лица.
     const body = el(
       'div',
       { class: 'story__body' },
@@ -542,17 +551,19 @@ export class StoryStage {
     this.$actors.append(root);
     // Выход на сцену: со своей стороны, после кадра — чтобы сработал переход.
     requestAnimationFrame(() => root.classList.add('is-in'));
-    const actor = { id, root, sprite, frame: FRAME.idle };
+    const actor = { id, root, sprite, frame: FRAME.idle, isPhoto };
     // Моргание раз в несколько секунд.
-    actor.blink = setInterval(
-      () => {
-        if (actor.talking) return;
-        this.#frame(actor, FRAME.blink);
-        setTimeout(() => !actor.talking && this.#frame(actor, FRAME.idle), 130);
-      },
-      2800 + Math.random() * 2400,
-    );
-    this.timers.push(actor.blink);
+    if (!isPhoto)
+      actor.blink = setInterval(
+        () => {
+          if (actor.talking) return;
+          this.#frame(actor, FRAME.blink);
+          actor.blinkReset = setTimeout(() => {
+            if (!actor.talking) this.#frame(actor, FRAME.idle);
+          }, 130);
+        },
+        2800 + Math.random() * 2400,
+      );
     this.actors[side] = actor;
   }
 
@@ -560,23 +571,12 @@ export class StoryStage {
     for (const side of ['left', 'right']) {
       const a = this.actors[side];
       if (!a) continue;
-      const speaking = a.id === who;
-      if (speaking && !a.root.classList.contains('is-speaking')) this.#hop(a);
-      a.root.classList.toggle('is-speaking', speaking);
-      a.root.classList.toggle('is-listening', !speaking);
+      a.root.classList.toggle('is-listening', a.id !== who);
     }
   }
 
-  /** Короткий подскок — персонаж вступил в разговор. */
-  #hop(actor) {
-    if (!actor.root.classList.contains('is-in')) return; // только что вышел — ему хватит выхода
-    const body = actor.root.firstChild;
-    body.classList.remove('is-hop');
-    void body.offsetWidth; // перезапуск анимации
-    body.classList.add('is-hop');
-  }
-
   #frame(actor, index) {
+    if (actor.frame === index) return;
     actor.frame = index;
     actor.sprite.style.backgroundPositionX = `${(index / (characters.frames.length - 1)) * 100}%`;
   }
@@ -593,13 +593,17 @@ export class StoryStage {
     this.#updateAdvance();
     this.shown = 0;
     const actor = this.#speaker();
-    if (actor && this.line.kind === 'speech') {
+    if (actor && !actor.isPhoto && this.line.kind === 'speech') {
       actor.talking = true;
-      actor.root.classList.add('is-talking');
-      let open = false;
+      let tick = 0;
       this.mouth = setInterval(() => {
-        open = !open;
-        this.#frame(actor, open ? FRAME.talk : FRAME.idle);
+        const voice = this.voice;
+        if (voice && (voice.paused || voice.readyState < 2)) {
+          this.#frame(actor, FRAME.idle);
+          return;
+        }
+        const beat = voice ? Math.floor((voice.currentTime * 1000) / MOUTH_MS) : tick++;
+        this.#frame(actor, MOUTH_FRAMES[beat % MOUTH_FRAMES.length]);
       }, MOUTH_MS);
     }
     // Скорость печати — из настроек; «Сразу» — реплика появляется целиком.
@@ -649,7 +653,6 @@ export class StoryStage {
     for (const a of Object.values(this.actors)) {
       if (!a) continue;
       a.talking = false;
-      a.root.classList.remove('is-talking');
       this.#frame(a, FRAME.idle);
     }
   }
