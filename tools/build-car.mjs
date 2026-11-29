@@ -397,73 +397,24 @@ const DOOR_LINE = X2([
   [220, 92.2],
   [296, 94],
 ]);
-const DUCKTAIL = X2([
-  [17.5, 49],
-  [17.5, 43],
-  [20, 41],
-  [29, 42.5],
-  [42, 45],
-  [53, 47],
-  [56, 49],
-]);
-const LOW_WING = [
-  [
-    [34, 74],
-    [104, 71],
-    [116, 75],
-    [105, 81],
-    [37, 84],
-    [29, 81],
-  ],
-  [
-    [48, 80],
-    [57, 80],
-    [60, 98],
-    [49, 98],
-  ],
-  [
-    [87, 79],
-    [96, 78],
-    [104, 98],
-    [94, 98],
-  ],
-];
-// Каждый вариант начинается с общей линии разъёма со штатной панелью.
-const KIT_SEAMS = {
-  skirts: 'M249 231 Q408 235 624 231',
-  frontBumper: 'M717 193 Q778 196 839 195',
-  rearBumper: 'M22 199 Q79 204 154 197',
-};
-const BODY_KITS = {
-  skirts_street: {
-    slot: 'skirts',
-    lower: 'L624 247 Q619 251 610 251 H267 Q256 251 249 247Z',
-    trim: '',
+const DUCKTAIL = 'M34 98 L34 89 Q34 85 40 85 Q52 86 69 89 L113 94 L112 98 Q70 97 34 98Z';
+
+const BODIES = {
+  body_rusty: { base: 'car_base', paint: 'car_paint', tone: 'car_tone', style: 'rust' },
+  body_restored: {
+    style: 'restored',
+    lower:
+      'Q835 207 831 226 L831 245 Q830 251 819 251 H727 L617 248 H258 L126 248 Q88 247 43 235 Q27 230 26 218Z',
   },
-  skirts_track: {
-    slot: 'skirts',
-    lower: 'L624 246 Q623 254 614 255 H262 Q252 255 249 249Z',
-    trim: 'M255 250 H618 L615 255 H262Z',
+  body_cage: {
+    style: 'cage',
+    lower:
+      'Q840 206 834 227 L833 248 Q832 255 818 256 H727 L618 253 H257 L127 253 Q87 251 40 236 Q25 230 25 218Z',
   },
-  front_street: {
-    slot: 'frontBumper',
-    lower: 'Q841 206 833 230 L831 244 Q830 252 817 253 H717Z',
-    trim: 'M787 222 Q806 222 825 216 L824 225 Q823 234 815 235 H784 Q780 231 787 222Z',
-  },
-  front_track: {
-    slot: 'frontBumper',
-    lower: 'Q841 211 832 237 L835 251 Q833 256 824 257 H717Z',
-    trim: 'M775 223 Q802 223 825 216 L824 232 Q821 238 813 239 H771 Q765 235 775 223Z M733 253 H834 L828 257 H733Z',
-  },
-  rear_street: {
-    slot: 'rearBumper',
-    lower: 'L154 247 Q96 249 42 234 Q25 230 24 216Z',
-    trim: '',
-  },
-  rear_track: {
-    slot: 'rearBumper',
-    lower: 'L154 250 Q97 252 39 236 Q26 232 24 217Z',
-    trim: 'M30 229 Q78 243 146 244 L145 250 Q76 249 39 237Z',
+  body_light: {
+    style: 'light',
+    lower:
+      'Q843 187 838 211 L831 231 L831 252 Q831 255 824 255 H724 L619 249 H257 Q185 249 125 249 Q84 248 40 234 Q25 230 25 218Z',
   },
 };
 
@@ -489,21 +440,20 @@ async function maskFromPath(path) {
   return mask;
 }
 
-async function cleanSilhouette() {
+async function cleanSilhouette(lower) {
   const panels = await maskFromPath(
     'M24 176 C24 168 27 164 31 160 L34 118 Q35 101 53 95 L119 95 Q135 95 147 92 ' +
       'L266 48 Q279 41 301 39 Q400 30 471 45 Q482 47 490 54 L590 108 Q601 111 611 108 ' +
-      'Q714 116 783 136 Q823 147 826 158 L829 179 Q843 187 838 211 L831 231 ' +
-      'L831 252 Q831 255 824 255 H724 L619 249 H257 Q185 249 125 249 ' +
-      'Q84 248 40 234 Q25 230 25 218Z',
+      'Q714 116 783 136 Q823 147 826 158 L829 179 ' +
+      lower,
   );
   return panels.minus(...[AXR, AXF].map((x) => ellipseMask(x, AXY, ARCH_R, ARCH_R)));
 }
 
-async function bodyMasks(clean = false) {
+async function bodyMasks(lower) {
   const m = await loadMaps();
-  if (clean) {
-    m.body = await cleanSilhouette();
+  if (lower) {
+    m.body = await cleanSilhouette(lower);
     for (const part of ['door', 'quarter', 'wind', 'rear', 'dark', 'marker'])
       m[part] = m[part].minus(m[part].minus(m.body));
   }
@@ -515,7 +465,7 @@ async function bodyMasks(clean = false) {
   m.glass = m.side.or(m.wind, m.rear);
   m.vent = polyMask(LOWER_VENT);
   m.duct = polyMask(SIDE_DUCT);
-  if (clean) {
+  if (lower) {
     m.vent = m.vent.minus(m.vent.minus(m.body));
     m.duct = m.duct.minus(m.duct.minus(m.body));
   }
@@ -1017,14 +967,10 @@ function shadeShape(p, mk, v) {
     }
 }
 
-function layerSpoiler(kind, part, m) {
+async function layerSpoiler(kind, part, m) {
   const p = new Pix();
   if (kind === 'lip') {
-    if (part === 'paint') shadeShape(p, polyMask(DUCKTAIL), 0.84);
-    return p;
-  }
-  if (kind === 'low') {
-    shadeShape(p, polyMask(LOW_WING[0]).or(...LOW_WING.slice(1).map(polyMask)), 0.8);
+    shadeShape(p, await maskFromPath(DUCKTAIL), 0.9);
     return p;
   }
   // Штатное крыло GT-R — с чертежа (класс wing в карте деталей).
@@ -1034,34 +980,6 @@ function layerSpoiler(kind, part, m) {
   }
   shadeShape(p, m.wing, 0.86);
   return p;
-}
-
-async function layerBodyKit({ slot, lower, trim }) {
-  const paint = new Pix();
-  const insert = new Pix();
-  const panel = `${KIT_SEAMS[slot]} ${lower}`;
-  const shell = (await maskFromPath(panel)).minus(
-    ...[AXR, AXF].map((x) => ellipseMask(x, AXY, ARCH_R, ARCH_R)),
-  );
-  for (let x = 0; x < W; x++) {
-    let top = 0;
-    while (top < H && !shell.at(x, top)) top++;
-    let bottom = top;
-    while (shell.at(x, bottom)) bottom++;
-    for (let y = top; y < bottom; y++) {
-      const t = (y - top) / (bottom - top);
-      const value = y === bottom - 1 ? G.out : 0.67 + 0.21 * Math.sin(Math.PI * t);
-      paint.set(x, y, gray(value));
-    }
-  }
-  if (!trim) return { paint, trim: insert };
-  const opening = await maskFromPath(trim);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      if (!opening.at(x, y) || !paint.has(x, y)) continue;
-      insert.set(x, y, !opening.at(x, y - 2) ? C.trimHi : C.trim);
-    }
-  return { paint, trim: insert };
 }
 
 // ---------- Кирпичи под передней осью ----------
@@ -1331,32 +1249,42 @@ async function main() {
   };
 
   const m = await bodyMasks();
-  const { paint, base, tone } = drawBody(m);
   const { tint: windowTint, reflection, region } = windowLayers(m);
   await save('car_shadow', await layerShadow(m).png());
   await save('car_wells', await layerWells(m).png());
-  await save('car_base', await base.png());
   await save('car_glass_tint', await windowTint.png(region));
   await save('car_glass_reflection', await reflection.png(region));
-  await save('car_paint', await paint.png());
-  await save('car_tone', await tone.png());
-  const clean = drawBody(await bodyMasks(true), true);
-  for (const [layer, pixels] of Object.entries(clean))
-    await save(`car_clean_${layer}`, await pixels.png());
+
+  const bodies = {};
+  for (const [id, variant] of Object.entries(BODIES)) {
+    const mask = variant.lower ? await bodyMasks(variant.lower) : m;
+    const { base, paint, tone } = drawBody(mask, Boolean(variant.lower));
+    const key = `car_body_${variant.style}`;
+    const textures = {
+      base: variant.base ?? `${key}_base`,
+      paint: variant.paint ?? `${key}_paint`,
+      tone: variant.tone ?? `${key}_tone`,
+    };
+    bodies[id] = textures;
+    const finish = await tone.png();
+    const toneBuffer =
+      variant.style === 'restored'
+        ? finish
+        : await sharp(finish)
+            .composite([{ input: await layerOverlay(variant.style, mask).png() }])
+            .png()
+            .toBuffer();
+    await save(textures.base, await base.png());
+    await save(textures.paint, await paint.png());
+    await save(textures.tone, toneBuffer);
+  }
   await save('car_headlight', await layerHeadlight(m).png());
   await save('car_brake', await layerBrake(m).png());
   await save('car_dirt', await layerDirt(m).png());
   await save('car_dust', await layerDust(m).png());
-  for (const k of ['rust', 'cage', 'light'])
-    await save(`car_overlay_${k}`, await layerOverlay(k, m).png());
-  await save('car_spoiler_lip_paint', await layerSpoiler('lip', 'paint', m).png());
-  await save('car_spoiler_low_paint', await layerSpoiler('low', 'paint', m).png());
-  await save('car_spoiler_wing_paint', await layerSpoiler('wing', 'paint', m).png());
-  await save('car_spoiler_wing_base', await layerSpoiler('wing', 'base', m).png());
-  for (const [id, shape] of Object.entries(BODY_KITS)) {
-    for (const [layer, pixels] of Object.entries(await layerBodyKit(shape)))
-      await save(`car_kit_${id}_${layer}`, await pixels.png());
-  }
+  await save('car_spoiler_lip_paint', await (await layerSpoiler('lip', 'paint', m)).png());
+  await save('car_spoiler_wing_paint', await (await layerSpoiler('wing', 'paint', m)).png());
+  await save('car_spoiler_wing_base', await (await layerSpoiler('wing', 'base', m)).png());
   await save('car_bricks', await layerBricks().png());
   for (const [id, t] of Object.entries(TIRE_KINDS))
     for (const [size, r] of Object.entries(RIM_SIZE))
@@ -1391,32 +1319,19 @@ async function main() {
     // Зазор между шиной и аркой: кузов на подвеске не должен наезжать на колесо.
     archGap: +((ARCH_R - TIRE_R) / 3).toFixed(2),
     noTires: { tire: 'old', rim: 'steelOld' },
-    overlays: { body_rusty: 'rust', body_cage: 'cage', body_light: 'light' },
-    cleanPanels: { base: 'car_clean_base', paint: 'car_clean_paint', tone: 'car_clean_tone' },
+    bodies,
     spoilers: {
       spoiler_lip: { paint: 'car_spoiler_lip_paint' },
-      spoiler_low: { paint: 'car_spoiler_low_paint' },
       spoiler_wing: { paint: 'car_spoiler_wing_paint', base: 'car_spoiler_wing_base' },
-    },
-    bodyKits: Object.fromEntries(
-      Object.keys(BODY_KITS).map((id) => [
-        id,
-        { paint: `car_kit_${id}_paint`, trim: `car_kit_${id}_trim` },
-      ]),
-    ),
-    bodyKitCuts: {
-      skirts: `${KIT_SEAMS.skirts} H625 V270 H249Z`,
-      frontBumper: `${KIT_SEAMS.frontBumper} L851 192 V270 H717Z`,
-      rearBumper: `${KIT_SEAMS.rearBumper} V270 H15 V199Z`,
     },
   };
   writeFileSync(`${ROOT}data/car.json`, await format(JSON.stringify(meta), { parser: 'json' }));
   console.log(`✓ ${Object.keys(files).length} файлов в public/assets/images/car, data/car.json`);
-  if (PREVIEW) await preview(files, region);
+  if (PREVIEW) await preview(files, region, bodies);
 }
 
 /** Превью вариантов и собранный PNG 864×288 с прозрачным фоном. */
-async function preview(files, windowRegion) {
+async function preview(files, windowRegion, bodies) {
   const tint = async (buf, hex) => {
     const { data, info } = await sharp(buf)
       .ensureAlpha()
@@ -1463,11 +1378,11 @@ async function preview(files, windowRegion) {
       add(files.car_bricks);
     }
     if (v.spoiler === 'wing') add(files.car_spoiler_wing_base);
-    add(files.car_base);
+    const body = bodies[v.body ?? 'body_restored'];
+    add(files[body.base]);
+    add(await tint(files[body.paint], v.paint));
+    add(files[body.tone]);
     add(files.car_glass_reflection, windowRegion.left, windowRegion.top);
-    add(await tint(files.car_paint, v.paint));
-    add(files.car_tone);
-    if (v.overlay) add(files[`car_overlay_${v.overlay}`]);
     if (v.spoiler === 'lip') add(await tint(files.car_spoiler_lip_paint, v.paint));
     if (v.spoiler === 'wing') add(await tint(files.car_spoiler_wing_paint, v.paint));
     add(await tint(files.car_headlight, '#ffe8b0'));
@@ -1478,13 +1393,13 @@ async function preview(files, windowRegion) {
       .toBuffer();
   };
   const variants = [
-    { paint: '#a8adb3', tire: null, overlay: 'rust', dirt: true },
+    { paint: '#a8adb3', tire: null, body: 'body_rusty', dirt: true },
     { paint: '#e8e8e0', tire: 'stock', rim: '#c0c4c8' },
     {
       paint: '#1f3f8f',
       tire: 'slicks',
       rimStyle: 'multi',
-      overlay: 'light',
+      body: 'body_light',
       rim: '#9a9ea6',
       spoiler: 'wing',
       frame: 3,
@@ -1493,12 +1408,19 @@ async function preview(files, windowRegion) {
       paint: '#8b1a2b',
       tire: 'studded',
       rimStyle: 'steel',
-      overlay: 'cage',
+      body: 'body_cage',
       rim: '#c0c4c8',
       spoiler: 'lip',
       frame: 6,
     },
-    { paint: '#e0b022', tire: 'mud', rimStyle: 'mesh', overlay: 'rust', rim: '#c9a23a', frame: 2 },
+    {
+      paint: '#e0b022',
+      tire: 'mud',
+      rimStyle: 'mesh',
+      body: 'body_rusty',
+      rim: '#c9a23a',
+      frame: 2,
+    },
     { paint: '#3a3d42', tire: 'sport', rimStyle: 'five', rim: '#1c1c1f', frame: 5 },
   ];
   const rows = [];

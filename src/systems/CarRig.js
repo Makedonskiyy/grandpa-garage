@@ -39,7 +39,6 @@ const WHEEL_SHEETS = [
 ];
 /** Суппорты — по одному на размер диска, не крутятся. */
 const CALIPERS = SIZES.map((s) => `wheel_caliper_${s}`);
-const KIT_SLOTS = ['skirts', 'frontBumper', 'rearBumper'];
 const OLD_RIM_COLOR = 0x9a9ea6;
 const OLD_CALIPER_COLOR = 0x6a6e75;
 // Текстуры машины в DENSITY раз детальнее мира: показываем в масштабе 1/DENSITY.
@@ -48,20 +47,15 @@ const TEX = 1 / DENSITY;
 
 const IMAGES = [
   'car_wells',
-  'car_base',
   'car_glass_tint',
   'car_glass_reflection',
-  'car_paint',
-  'car_tone',
   'car_headlight',
   'car_brake',
   'car_dirt',
   'car_dust',
   'car_bricks',
   ...CALIPERS,
-  ...Object.values(car.cleanPanels),
-  ...Object.values(car.bodyKits).flatMap(Object.values),
-  ...Object.values(car.overlays).map((k) => `car_overlay_${k}`),
+  ...Object.values(car.bodies).flatMap(Object.values),
   ...Object.values(car.spoilers).flatMap((s) => Object.values(s)),
 ];
 
@@ -315,15 +309,8 @@ export class CarRig extends Phaser.GameObjects.Container {
       base: img('car_base'),
       paint: img('car_paint'),
       tone: img('car_tone'),
-      overlay: img('car_overlay_rust'),
       windowTint: img('car_glass_tint', car.windows),
       windowReflection: img('car_glass_reflection', car.windows),
-      ...Object.fromEntries(
-        KIT_SLOTS.flatMap((slot) => [
-          [`${slot}Paint`, img('car_kit_skirts_street_paint').setVisible(false)],
-          [`${slot}Trim`, img('car_kit_skirts_street_trim').setVisible(false)],
-        ]),
-      ),
       spoiler: img('car_spoiler_lip_paint'),
       headlight: img('car_headlight'),
       // Стоп-сигнал: горящее кольцо фонаря, при торможении.
@@ -447,16 +434,6 @@ export class CarRig extends Phaser.GameObjects.Container {
     L.paint.setTint(paint);
     this.setWindowTint(looks);
 
-    for (const slot of KIT_SLOTS) {
-      const kit = car.bodyKits[build[slot]];
-      const panel = L[`${slot}Paint`].setVisible(Boolean(kit));
-      const trim = L[`${slot}Trim`].setVisible(Boolean(kit));
-      if (kit) {
-        panel.setTexture(kit.paint).setTint(paint);
-        trim.setTexture(kit.trim);
-      }
-    }
-
     const spoiler = build.spoiler ? car.spoilers[build.spoiler] : null;
     L.spoiler.setVisible(Boolean(spoiler)).setTint(paint);
     if (spoiler) L.spoiler.setTexture(spoiler.paint);
@@ -508,37 +485,10 @@ export class CarRig extends Phaser.GameObjects.Container {
   }
 
   #applyBodyShell(build) {
-    const installed = KIT_SLOTS.filter((slot) => car.bodyKits[build[slot]]);
-    const shellKey = [build.body, ...installed].join(':');
-    if (this.shellKey === shellKey) return;
-    this.shellKey = shellKey;
-
-    const clean = build.body === 'body_cage' || build.body === 'body_light';
-    const keys = clean
-      ? { ...car.cleanPanels }
-      : { base: 'car_base', paint: 'car_paint', tone: 'car_tone' };
-    const overlay = car.overlays[build.body];
-    this.layers.overlay.setVisible(Boolean(overlay));
-    if (overlay) keys.overlay = `car_overlay_${overlay}`;
-
-    const cuts = installed.map((slot) => new Path2D(car.bodyKitCuts[slot]));
-    for (const [layer, key] of Object.entries(keys)) {
-      if (!cuts.length) {
-        this.layers[layer].setTexture(key);
-        continue;
-      }
-      const source = this.scene.textures.get(key).getSourceImage();
-      const canvas = this.#canvasLayer(layer, source);
-      const ctx = canvas.getContext();
-      ctx.clearRect(0, 0, source.width, source.height);
-      ctx.drawImage(source, 0, 0);
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-out';
-      for (const cut of cuts) ctx.fill(cut);
-      ctx.restore();
-      canvas.refresh();
-      this.layers[layer].setTexture(canvas.key);
-    }
+    const body = car.bodies[build.body] ?? car.bodies.body_rusty;
+    if (this.bodyTextures === body) return;
+    this.bodyTextures = body;
+    for (const [layer, texture] of Object.entries(body)) this.layers[layer].setTexture(texture);
   }
 
   #tintHeadlight(color = 0xffffff) {
@@ -592,16 +542,7 @@ export class CarRig extends Phaser.GameObjects.Container {
     const width = car.size.width - x;
     const height = car.size.height - y;
     const debris = scene.add.container(x - AX, this.bodyFront.y + y - AY - PIVOT_Y);
-    for (const key of [
-      'base',
-      'paint',
-      'tone',
-      'overlay',
-      'frontBumperPaint',
-      'frontBumperTrim',
-      'headlight',
-      'dirt',
-    ]) {
+    for (const key of ['base', 'paint', 'tone', 'headlight', 'dirt']) {
       const layer = this.layers[key];
       const copy = (px, py) =>
         scene.add

@@ -16,9 +16,13 @@ describe('детали ↔ спрайты машины', () => {
     }
   });
 
-  it('у каждого кузова и спойлера есть слой', () => {
+  it('у каждого кузова есть комплект текстур, у каждого спойлера — слой', () => {
     for (const p of parts.parts.filter((x) => x.slot === 'body')) {
-      expect(car.overlays[p.id], p.id).toBeTruthy();
+      expect(car.bodies[p.id], p.id).toEqual({
+        base: expect.any(String),
+        paint: expect.any(String),
+        tone: expect.any(String),
+      });
     }
     for (const p of parts.parts.filter((x) => x.slot === 'spoiler')) {
       expect(car.spoilers[p.id], p.id).toBeTruthy();

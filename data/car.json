@@ -32,53 +32,33 @@
   },
   "archGap": 1.28,
   "noTires": { "tire": "old", "rim": "steelOld" },
-  "overlays": {
-    "body_rusty": "rust",
-    "body_cage": "cage",
-    "body_light": "light"
-  },
-  "cleanPanels": {
-    "base": "car_clean_base",
-    "paint": "car_clean_paint",
-    "tone": "car_clean_tone"
+  "bodies": {
+    "body_rusty": {
+      "base": "car_base",
+      "paint": "car_paint",
+      "tone": "car_tone"
+    },
+    "body_restored": {
+      "base": "car_body_restored_base",
+      "paint": "car_body_restored_paint",
+      "tone": "car_body_restored_tone"
+    },
+    "body_cage": {
+      "base": "car_body_cage_base",
+      "paint": "car_body_cage_paint",
+      "tone": "car_body_cage_tone"
+    },
+    "body_light": {
+      "base": "car_body_light_base",
+      "paint": "car_body_light_paint",
+      "tone": "car_body_light_tone"
+    }
   },
   "spoilers": {
     "spoiler_lip": { "paint": "car_spoiler_lip_paint" },
-    "spoiler_low": { "paint": "car_spoiler_low_paint" },
     "spoiler_wing": {
       "paint": "car_spoiler_wing_paint",
       "base": "car_spoiler_wing_base"
     }
-  },
-  "bodyKits": {
-    "skirts_street": {
-      "paint": "car_kit_skirts_street_paint",
-      "trim": "car_kit_skirts_street_trim"
-    },
-    "skirts_track": {
-      "paint": "car_kit_skirts_track_paint",
-      "trim": "car_kit_skirts_track_trim"
-    },
-    "front_street": {
-      "paint": "car_kit_front_street_paint",
-      "trim": "car_kit_front_street_trim"
-    },
-    "front_track": {
-      "paint": "car_kit_front_track_paint",
-      "trim": "car_kit_front_track_trim"
-    },
-    "rear_street": {
-      "paint": "car_kit_rear_street_paint",
-      "trim": "car_kit_rear_street_trim"
-    },
-    "rear_track": {
-      "paint": "car_kit_rear_track_paint",
-      "trim": "car_kit_rear_track_trim"
-    }
-  },
-  "bodyKitCuts": {
-    "skirts": "M249 231 Q408 235 624 231 H625 V270 H249Z",
-    "frontBumper": "M717 193 Q778 196 839 195 L851 192 V270 H717Z",
-    "rearBumper": "M22 199 Q79 204 154 197 V270 H15 V199Z"
   }
 }

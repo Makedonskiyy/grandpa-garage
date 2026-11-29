@@ -29,7 +29,7 @@
       "id": "body",
       "name": "Кузов",
       "icon": "body",
-      "slots": ["body", "spoiler", "skirts", "frontBumper", "rearBumper"]
+      "slots": ["body", "spoiler"]
     }
   ],
   "slots": [
@@ -102,36 +102,6 @@
         "short": "Легче, но зад не прижат",
         "description": "Чистая крышка багажника. На скорости задняя ось чуть легчает."
       }
-    },
-    {
-      "id": "skirts",
-      "name": "Пороги",
-      "required": false,
-      "none": {
-        "name": "Штатные пороги",
-        "short": "Заводская линия",
-        "description": "Гладкие заводские пороги в цвет кузова."
-      }
-    },
-    {
-      "id": "frontBumper",
-      "name": "Передний бампер",
-      "required": false,
-      "none": {
-        "name": "Штатный передний",
-        "short": "Заводской профиль",
-        "description": "Заводской передний бампер без дополнительных накладок."
-      }
-    },
-    {
-      "id": "rearBumper",
-      "name": "Задний бампер",
-      "required": false,
-      "none": {
-        "name": "Штатный задний",
-        "short": "Заводской профиль",
-        "description": "Заводской задний бампер без дополнительных накладок."
-      }
     }
   ],
   "initialBuild": {
@@ -144,10 +114,7 @@
     "gearbox": "gearbox_stock",
     "suspension": "suspension_stock",
     "body": "body_rusty",
-    "spoiler": null,
-    "skirts": null,
-    "frontBumper": null,
-    "rearBumper": null
+    "spoiler": null
   },
   "parts": [
     {
@@ -449,6 +416,16 @@
       "sprite": "rust"
     },
     {
+      "id": "body_restored",
+      "slot": "body",
+      "name": "Восстановленный",
+      "short": "Ровный кузов со штатными бамперами",
+      "description": "Восстановленный заводской кузов с ровными порогами и окрашенными бамперами. Штатные стёкла и салон на месте.",
+      "mass": 1060,
+      "durability": 7,
+      "sprite": "restored"
+    },
+    {
       "id": "body_cage",
       "slot": "body",
       "name": "Усиленный каркас",
@@ -489,77 +466,6 @@
       "durability": 3,
       "downforce": 4,
       "sprite": "wing"
-    },
-    {
-      "id": "spoiler_low",
-      "slot": "spoiler",
-      "name": "Низкое крыло",
-      "short": "Прижим между липом и высоким крылом",
-      "description": "Компактное крыло на коротких стойках. Оставляет просвет над крышкой багажника и даёт умеренный прижим.",
-      "mass": 6,
-      "durability": 6,
-      "downforce": 3,
-      "sprite": "low"
-    },
-    {
-      "id": "skirts_street",
-      "slot": "skirts",
-      "name": "Пороги «Стрит»",
-      "short": "Ровная накладка в цвет кузова",
-      "description": "Обтекаемая накладка закрывает нижнюю кромку порога между колёсными арками.",
-      "mass": 2,
-      "durability": 10,
-      "sprite": "skirts_street"
-    },
-    {
-      "id": "skirts_track",
-      "slot": "skirts",
-      "name": "Пороги «Трек»",
-      "short": "Широкая юбка с тёмной кромкой",
-      "description": "Профилированная боковая юбка с тёмным выступом вдоль нижней кромки.",
-      "mass": 3,
-      "durability": 10,
-      "sprite": "skirts_track"
-    },
-    {
-      "id": "front_street",
-      "slot": "frontBumper",
-      "name": "Передний «Стрит»",
-      "short": "Широкий воздухозаборник",
-      "description": "Передний бампер с крупным утопленным воздухозаборником и скруглённой нижней кромкой.",
-      "mass": 2,
-      "durability": 10,
-      "sprite": "front_street"
-    },
-    {
-      "id": "front_track",
-      "slot": "frontBumper",
-      "name": "Передний «Трек»",
-      "short": "Глубокий сплиттер и прорези",
-      "description": "Низкая передняя юбка со сплиттером и боковыми каналами. Добавляет немного массы.",
-      "mass": 4,
-      "durability": 10,
-      "sprite": "front_track"
-    },
-    {
-      "id": "rear_street",
-      "slot": "rearBumper",
-      "name": "Задний «Стрит»",
-      "short": "Гладкая юбка с вырезом",
-      "description": "Задняя юбка с вырезом под выхлоп, плавно переходит в плоскость крыла.",
-      "mass": 2,
-      "durability": 10,
-      "sprite": "rear_street"
-    },
-    {
-      "id": "rear_track",
-      "slot": "rearBumper",
-      "name": "Задний «Трек»",
-      "short": "Тёмная вставка диффузора",
-      "description": "Задний бампер с крупной тёмной вставкой и видимыми сбоку направляющими.",
-      "mass": 3,
-      "durability": 10,
-      "sprite": "rear_track"
     }
   ]
 }

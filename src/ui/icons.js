@@ -108,9 +108,6 @@ const ICONS = {
   suspension: spring,
   body: carProfile,
   spoiler: wing,
-  skirts: line('<path d="M32 160l24-56h144l24 56zM42 160h172v24H42z"/>'),
-  frontBumper: line('<path d="M32 102q96-30 192 0v48l-24 24H56l-24-24zM72 133h112v24H72z"/>'),
-  rearBumper: line('<path d="M32 102q96-24 192 0v60l-16 16H48l-16-16zM74 156h108m-72-34h36"/>'),
   // внешний вид
   looks: paintBucket,
   paint: paintBucket,
