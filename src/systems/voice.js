@@ -17,7 +17,7 @@ export function playVoice(key, onFinished) {
   stopVoice();
   const url = clips[`../assets/voice/${key}.mp3`];
   const volume = effectiveVolume('sfx');
-  if (!url || volume === 0) return false;
+  if (!url || volume === 0) return null;
   const voice = new Audio(url);
   voice.volume = volume;
   playing = voice;
@@ -29,7 +29,7 @@ export function playVoice(key, onFinished) {
   voice.addEventListener('ended', release, { once: true });
   voice.addEventListener('error', release, { once: true });
   void voice.play().catch(release);
-  return true;
+  return voice;
 }
 
 onSettingsChange(() => {
