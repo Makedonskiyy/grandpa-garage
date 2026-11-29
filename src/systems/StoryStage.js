@@ -6,9 +6,8 @@
  *     (каждый новый фон — в другую сторону); поверх — атмосфера: снег на улице, пыль в луче
  *     света в гараже;
  *     у реплик без фона остаётся сцена, поверх которой идёт разговор (гараж, заезд);
- *   • персонажи (HTML) — слева и справа, по пояс; говорящий ярче и ближе, второй приглушён;
- *     выход на сцену, дыхание, моргание, рот двигается, пока печатается реплика;
- *     вступая в разговор, персонаж чуть подпрыгивает, пока говорит — покачивается;
+ *   • персонажи (HTML) — слева и справа, по пояс; говорящий ярче, второй приглушён;
+ *     плавный выход, моргание и смена кадров рта по ходу реплики;
  *     дед — старая выцветшая фотография в рамке (по ТЗ он уехал, его голос — записка);
  *   • окно реплики с именем говорящего; записка деда — бумага и почерк;
  *     дата — на чёрном экране, надпись — по центру.
@@ -33,7 +32,15 @@ import { t } from './strings.js';
 const cfg = config.dialog;
 const byId = new Map(story.lines.map((l) => [l.id, l]));
 const FRAME = Object.fromEntries(characters.frames.map((f, i) => [f, i]));
-const MOUTH_MS = 110;
+const MOUTH_MS = 90;
+const MOUTH_FRAMES = [
+  FRAME.talkSoft,
+  FRAME.talk,
+  FRAME.talkSoft,
+  FRAME.idle,
+  FRAME.talkSoft,
+  FRAME.idle,
+];
 const BG_FADE_MS = 800;
 const KEN_BURNS_MS = 18000;
 const NOTE_OPEN_MS = 640;
@@ -137,8 +144,8 @@ export class StoryStage {
     this.panDir = 1;
     this.cast = { left: null, right: null };
     this.actors = { left: null, right: null };
-    this.timers = [];
     this.resolve = null;
+    this.voice = null;
 
     this.$shade = el('div', { class: 'ui-abs story__shade' });
     this.$actors = el('div', { class: 'ui-abs story__actors' });
@@ -163,7 +170,12 @@ export class StoryStage {
 
     this.onPointer = () => this.advance();
     this.onKey = (e) => {
-      if (this.$controls.contains(document.activeElement)) return;
+      if (
+        this.$controls.contains(document.activeElement) ||
+        document.activeElement === this.$next ||
+        this.$note.contains(document.activeElement)
+      )
+        return;
       if (!e.repeat && ['Space', 'Enter', 'NumpadEnter'].includes(e.code)) {
         e.preventDefault();
         this.advance();
@@ -195,13 +207,13 @@ export class StoryStage {
   }
 
   advance() {
-    if (!this.line) return;
+    if (!this.line || this.voice) return;
     if (this.note) return this.#advanceNote();
     if (this.typing) {
       this.#completeTyping();
       return;
     }
-    if (this.line.kind === 'date') return; // дата сменяется сама
+    if (this.line.kind === 'date') return;
     const next = this.line.next;
     if (next === null) this.finish();
     else this.#show(next);
@@ -210,6 +222,9 @@ export class StoryStage {
   /** Немедленно закрывает историю (кнопка «Пропустить»). */
   finish(callResolve = true) {
     stopVoice();
+    if (this.line?.sfx) audio.stopSfx(this.line.sfx);
+    this.voice = null;
+    this.$next = null;
     this.#stopTyping();
     this.holdTimer?.remove();
     this.noteTimer?.remove();
@@ -233,7 +248,6 @@ export class StoryStage {
 
   destroy() {
     this.finish(false);
-    for (const t of this.timers) clearInterval(t);
     this.scene.input?.off('pointerdown', this.onPointer);
     window.removeEventListener('keydown', this.onKey);
     this.layer.remove();
@@ -243,6 +257,7 @@ export class StoryStage {
 
   #show(id) {
     stopVoice();
+    if (this.line?.sfx) audio.stopSfx(this.line.sfx);
     const line = byId.get(id);
     if (!line) throw new Error(`Нет реплики ${id}`);
     this.line = line;
@@ -260,8 +275,28 @@ export class StoryStage {
     this.#focus(line.who);
     this.layer.dataset.kind = line.kind;
     this.#layout(line);
-    this.voicedLine = playVoice(`story-${line.id}`);
+    this.#speak(line);
     this.#startTyping();
+  }
+
+  #speak(line) {
+    this.voice = playVoice(`story-${line.id}`, () => {
+      this.voice = null;
+      this.#completeTyping();
+    });
+  }
+
+  #updateAdvance() {
+    if (this.note?.phase === 'open') {
+      const button = this.$note.querySelector('.story-note__hint');
+      button.hidden = this.typing;
+      button.textContent = t(
+        this.note.shown === this.note.lines.length ? 'story.noteClose' : 'story.noteNext',
+      );
+    }
+    if (!this.$next) return;
+    this.$next.hidden = this.typing;
+    this.$next.textContent = t(this.line.next === null ? 'story.finish' : 'story.next');
   }
 
   // ---------- Записка ----------
@@ -277,10 +312,10 @@ export class StoryStage {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.note = { lines, shown: 0, phase: 'folded', reducedMotion };
     this.#stopTyping();
+    this.$next = null;
     clear(this.$box);
     this.$box.className = 'ui-abs story__box is-hidden';
     this.layer.dataset.kind = 'note';
-    this.layer.classList.add('is-done');
     this.#showFoldedNote(true);
     audio.playSfx(SFX.NOTE_APPEAR, { volume: 0.7 });
   }
@@ -316,7 +351,7 @@ export class StoryStage {
             el('span', { class: 'story-note__seal', text: t('story.noteFrom') }),
           ]),
         ]),
-        el('div', { class: 'story-note__hint', text: t('story.noteNext') }),
+        el('button', { class: 'story-note__hint', type: 'button', text: t('story.noteNext') }),
       );
       const unfold = () => audio.playSfx(SFX.NOTE_UNFOLD);
       this.noteTimer = this.scene.time.delayedCall(n.reducedMotion ? 0 : NOTE_OPEN_MS, () => {
@@ -328,6 +363,7 @@ export class StoryStage {
       else this.holdTimer = this.scene.time.delayedCall(NOTE_OPEN_MS * 0.27, unfold);
       return;
     }
+    if (this.typing) return this.#completeTyping();
     if (n.phase === 'open' && n.shown < n.lines.length) return this.#noteLine();
     if (n.phase === 'open') {
       stopVoice();
@@ -352,11 +388,10 @@ export class StoryStage {
     if (line.cast)
       for (const side of ['left', 'right'])
         if (side in line.cast) this.#setActor(side, line.cast[side]);
-    this.$paper.append(el('p', { class: 'story-note__line', text: line.text }));
-    void playVoice(`story-${line.id}`);
-    if (n.shown === n.lines.length) {
-      this.$note.querySelector('.story-note__hint').textContent = t('story.noteClose');
-    }
+    this.$text = el('p', { class: 'story-note__line' });
+    this.$paper.append(this.$text);
+    this.#speak(line);
+    this.#startTyping();
     audio.playSfx(SFX.NOTE_WRITE, { volume: 0.6 });
   }
 
@@ -364,8 +399,18 @@ export class StoryStage {
     clear(this.$box);
     clear(this.$center);
     this.$text = el('div', { class: 'story__text' });
+    this.$next =
+      line.kind === 'date'
+        ? null
+        : el('button', {
+            type: 'button',
+            class: 'story__next',
+            'data-click-sfx': '',
+            onpointerdown: (e) => e.stopPropagation(),
+            onclick: () => this.advance(),
+          });
     if (line.kind === 'date' || line.kind === 'caption') {
-      this.$center.append(el('div', { class: `story__${line.kind}` }, this.$text));
+      this.$center.append(el('div', { class: `story__${line.kind}` }, [this.$text, this.$next]));
       return;
     }
     const speaker = story.speakers[line.who];
@@ -385,7 +430,7 @@ export class StoryStage {
         text: line.kind === 'note' ? (speaker.noteTitle ?? speaker.name) : speaker.name,
       }),
       this.$text,
-      el('div', { class: 'story__next', 'aria-hidden': 'true' }),
+      this.$next,
     );
   }
 
@@ -480,6 +525,7 @@ export class StoryStage {
     if (prev) {
       prev.root.classList.add('is-leaving');
       clearInterval(prev.blink);
+      clearTimeout(prev.blinkReset);
       setTimeout(() => prev.root.remove(), 400);
     }
     this.cast[side] = id;
@@ -488,10 +534,13 @@ export class StoryStage {
 
     const sprite = el('div', {
       class: 'story__sprite',
-      style: { backgroundImage: `url(assets/images/characters/${id}.png)` },
+      style: {
+        backgroundImage: `url(assets/images/characters/${id}.png)`,
+        backgroundSize: `${characters.frames.length * 100}% 100%`,
+      },
     });
     const isPhoto = story.speakers[id]?.photo === true;
-    // Корень — выход на сцену, тело — фокус говорящего, спрайт — дыхание.
+    // Корень — выход на сцену, тело — фокус говорящего, спрайт — кадры лица.
     const body = el(
       'div',
       { class: 'story__body' },
@@ -505,17 +554,19 @@ export class StoryStage {
     this.$actors.append(root);
     // Выход на сцену: со своей стороны, после кадра — чтобы сработал переход.
     requestAnimationFrame(() => root.classList.add('is-in'));
-    const actor = { id, root, sprite, frame: FRAME.idle };
+    const actor = { id, root, sprite, frame: FRAME.idle, isPhoto };
     // Моргание раз в несколько секунд.
-    actor.blink = setInterval(
-      () => {
-        if (actor.talking) return;
-        this.#frame(actor, FRAME.blink);
-        setTimeout(() => !actor.talking && this.#frame(actor, FRAME.idle), 130);
-      },
-      2800 + Math.random() * 2400,
-    );
-    this.timers.push(actor.blink);
+    if (!isPhoto)
+      actor.blink = setInterval(
+        () => {
+          if (actor.talking) return;
+          this.#frame(actor, FRAME.blink);
+          actor.blinkReset = setTimeout(() => {
+            if (!actor.talking) this.#frame(actor, FRAME.idle);
+          }, 130);
+        },
+        2800 + Math.random() * 2400,
+      );
     this.actors[side] = actor;
   }
 
@@ -523,23 +574,12 @@ export class StoryStage {
     for (const side of ['left', 'right']) {
       const a = this.actors[side];
       if (!a) continue;
-      const speaking = a.id === who;
-      if (speaking && !a.root.classList.contains('is-speaking')) this.#hop(a);
-      a.root.classList.toggle('is-speaking', speaking);
-      a.root.classList.toggle('is-listening', !speaking);
+      a.root.classList.toggle('is-listening', a.id !== who);
     }
   }
 
-  /** Короткий подскок — персонаж вступил в разговор. */
-  #hop(actor) {
-    if (!actor.root.classList.contains('is-in')) return; // только что вышел — ему хватит выхода
-    const body = actor.root.firstChild;
-    body.classList.remove('is-hop');
-    void body.offsetWidth; // перезапуск анимации
-    body.classList.add('is-hop');
-  }
-
   #frame(actor, index) {
+    if (actor.frame === index) return;
     actor.frame = index;
     actor.sprite.style.backgroundPositionX = `${(index / (characters.frames.length - 1)) * 100}%`;
   }
@@ -553,55 +593,88 @@ export class StoryStage {
 
   #startTyping() {
     this.typing = true;
+    this.#updateAdvance();
     this.shown = 0;
-    this.layer.classList.remove('is-done');
     const actor = this.#speaker();
-    if (actor && this.line.kind === 'speech') {
+    if (actor && !actor.isPhoto && this.line.kind === 'speech') {
       actor.talking = true;
-      actor.root.classList.add('is-talking');
-      let open = false;
+      let tick = 0;
       this.mouth = setInterval(() => {
-        open = !open;
-        this.#frame(actor, open ? FRAME.talk : FRAME.idle);
+        const voice = this.voice;
+        if (voice && (voice.paused || voice.readyState < 2)) {
+          this.#frame(actor, FRAME.idle);
+          return;
+        }
+        const beat = voice ? Math.floor((voice.currentTime * 1000) / MOUTH_MS) : tick++;
+        this.#frame(actor, MOUTH_FRAMES[beat % MOUTH_FRAMES.length]);
       }, MOUTH_MS);
     }
     // Скорость печати — из настроек; «Сразу» — реплика появляется целиком.
     const delay = charDelayMs();
+    if (this.voice) {
+      const voice = this.voice;
+      const text = this.line.text;
+      if (!delay) this.$text.textContent = text;
+      else
+        this.timer = this.scene.time.addEvent({
+          delay: 30,
+          loop: true,
+          callback: () => {
+            // Плеер служит часами и при загрузке записи, и при изменении её скорости.
+            if (!(voice.duration > 0)) return;
+            const shown = Math.min(
+              text.length,
+              Math.floor((voice.currentTime / voice.duration) * text.length),
+            );
+            if (shown === this.shown) return;
+            this.shown = shown;
+            this.$text.textContent = text.slice(0, shown);
+          },
+        });
+      return;
+    }
     if (!delay) {
       this.#completeTyping();
       return;
     }
+    let lastTick = -Infinity;
     this.timer = this.scene.time.addEvent({
       delay,
       loop: true,
       callback: () => {
         this.shown += 1;
         this.$text.textContent = this.line.text.slice(0, this.shown);
-        if (!this.voicedLine && this.shown % cfg.clickEveryChars === 0)
-          audio.playSfx(SFX.TYPE, { volume: 0.5 });
+        const now = this.scene.time.now;
+        if (!this.note && this.shown % cfg.clickEveryChars === 0 && now - lastTick >= 120) {
+          audio.playSfx(SFX.TYPE, { volume: 0.5, rate: 1.5 });
+          lastTick = now;
+        }
         if (this.shown >= this.line.text.length) this.#completeTyping();
       },
     });
   }
 
-  #stopTyping() {
-    this.timer?.remove();
-    this.timer = null;
+  #stopMouth() {
     clearInterval(this.mouth);
     this.mouth = null;
     for (const a of Object.values(this.actors)) {
       if (!a) continue;
       a.talking = false;
-      a.root.classList.remove('is-talking');
       this.#frame(a, FRAME.idle);
     }
+  }
+
+  #stopTyping() {
+    this.timer?.remove();
+    this.timer = null;
     this.typing = false;
+    this.#stopMouth();
   }
 
   #completeTyping() {
     this.#stopTyping();
     this.$text.textContent = this.line.text;
-    this.layer.classList.add('is-done');
+    this.#updateAdvance();
     if (this.line.kind === 'date') {
       this.holdTimer = this.scene.time.delayedCall(cfg.dateHoldMs, () => this.#afterDate());
     }

@@ -940,10 +940,9 @@ kbd {
   width: 600px;
   height: 800px;
   opacity: 0;
-  /* Выход на сцену с лёгким перелётом и возвратом — живее, чем ровный сдвиг. */
   transition:
-    opacity 450ms var(--ui-ease),
-    transform 700ms cubic-bezier(0.34, 1.32, 0.64, 1);
+    opacity 360ms var(--ui-ease),
+    transform 500ms var(--ui-ease);
 }
 
 .story__actor--left {
@@ -979,21 +978,8 @@ kbd {
 .story__body {
   width: 100%;
   height: 100%;
-  transform: scaleX(var(--flip, 1)) translateY(var(--lift, 0));
-  transition:
-    transform 450ms var(--ui-ease),
-    filter 450ms var(--ui-ease);
-}
-
-/* Вступил в разговор — короткий подскок (свойство translate складывается с transform). */
-.story__body.is-hop {
-  animation: story-hop 460ms var(--ui-ease);
-}
-
-@keyframes story-hop {
-  35% {
-    translate: 0 -18px;
-  }
+  transform: scaleX(var(--flip, 1));
+  transition: filter 350ms var(--ui-ease);
 }
 
 /* Справа персонаж отражён — смотрит на собеседника. */
@@ -1002,39 +988,15 @@ kbd {
 }
 
 .story__actor.is-listening .story__body {
-  --lift: 24px;
-  filter: brightness(0.5) saturate(0.8);
+  filter: brightness(0.66) saturate(0.85);
 }
 
 .story__sprite {
   width: 100%;
   height: 100%;
   background-repeat: no-repeat;
-  background-size: 300% 100%;
   background-position: 0 0;
   image-rendering: pixelated;
-  animation: story-breathe 3.2s ease-in-out infinite alternate;
-}
-
-@keyframes story-breathe {
-  to {
-    transform: translateY(-4px);
-  }
-}
-
-/* Пока печатается реплика — говорящий чуть покачивается в такт речи. */
-.story__actor.is-talking .story__sprite {
-  animation: story-talk 280ms ease-in-out infinite alternate;
-}
-
-@keyframes story-talk {
-  from {
-    transform: translateY(-2px);
-  }
-
-  to {
-    transform: translateY(-6px) rotate(0.4deg);
-  }
 }
 
 /* Дед — выцветшая фотография в рамке над окном реплики. */
@@ -1066,33 +1028,30 @@ kbd {
   height: 400px;
   background-color: #8c8172;
   filter: sepia(0.8) contrast(1.05) brightness(0.92);
-  animation: none;
 }
 
 /*
  * Окно реплики: широкая тёмная плашка у нижнего края, как субтитры в кино.
- * Имя говорящего — внутри окна, сверху, цветом говорящего не выделяется: кто говорит,
- * видно по подсвеченному персонажу. Текст — Literata, крупно; внизу справа — «дальше».
+ * Имя стоит у угла со стороны говорящего, кнопка остаётся справа.
  */
 .story__box {
-  left: 200px;
-  right: 200px;
-  bottom: 48px;
-  min-height: 184px;
-  padding: 28px 48px 36px;
+  left: 50%;
+  bottom: 64px;
+  width: 1240px;
+  transform: translateX(-50%);
+  padding: 32px 40px 28px;
   display: grid;
-  align-content: start;
-  gap: 12px;
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgb(20 18 16 / 0.9), rgb(12 11 10 / 0.96));
-  box-shadow:
-    inset 0 1px 0 rgb(239 233 222 / 0.1),
-    inset 0 0 0 1px rgb(239 233 222 / 0.06),
-    0 24px 60px rgb(0 0 0 / 0.5);
-  color: #efe9de;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 32px;
+  align-items: end;
+  border: 1px solid #64513d;
+  border-top: 2px solid #946a42;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #29231c, #161310 70%);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.5);
+  color: var(--ui-text);
   font-family: var(--font-story);
-  cursor: pointer;
-  animation: story-box-in 320ms var(--ui-ease);
+  animation: story-box-in 220ms var(--ui-ease);
 }
 
 .story__box.is-hidden {
@@ -1102,74 +1061,77 @@ kbd {
 @keyframes story-box-in {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    translate: 0 8px;
   }
 }
 
 .story__name {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-family: var(--font-ui);
-  font-size: 22px;
-  font-weight: 600;
-  color: var(--ui-accent);
-  animation: story-tag 320ms var(--ui-ease);
-}
-
-/* Короткая черта перед именем — как тире в пьесе. */
-.story__name::before {
-  content: '';
-  width: 24px;
-  height: 2px;
-  border-radius: 1px;
-  background: currentColor;
-}
-
-@keyframes story-tag {
-  from {
-    opacity: 0;
-    transform: translateX(-8px);
-  }
+  position: absolute;
+  left: -1px;
+  bottom: calc(100% - 8px);
+  min-width: 134px;
+  padding: 9px 24px 10px 18px;
+  border-radius: 12px 12px 12px 0;
+  background: #e7b579;
+  color: #241810;
+  font: 750 24px/1.2 var(--font-ui);
 }
 
 .story__box--right .story__name {
-  justify-content: flex-end;
-}
-
-.story__box--right .story__name::before {
-  order: 2;
+  right: -1px;
+  left: auto;
+  padding-inline: 24px 18px;
+  border-radius: 12px 12px 0 12px;
+  text-align: right;
 }
 
 .story__text {
+  margin: 0;
+  min-height: 2.75em;
   font-size: 34px;
-  line-height: 1.45;
+  line-height: 1.36;
   white-space: pre-wrap;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
 .story__next {
-  position: absolute;
-  right: 36px;
-  bottom: 28px;
-  width: 0;
-  height: 0;
-  border-left: 9px solid transparent;
-  border-right: 9px solid transparent;
-  border-top: 11px solid var(--ui-accent);
-  opacity: 0;
-  transition: opacity var(--ui-fast) var(--ui-ease);
+  pointer-events: auto;
+  min-width: 164px;
+  min-height: 48px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #ecd5b4;
+  color: #281f18;
+  font: 650 20px/1.2 var(--font-ui);
+  cursor: pointer;
 }
 
-.story-layer.is-done .story__next {
-  opacity: 0.9;
-  animation: story-next 800ms ease-in-out infinite alternate;
+.story__next::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-start: 12px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
 }
 
-@keyframes story-next {
-  to {
-    transform: translateY(5px);
-  }
+.story__next:hover {
+  background: #f4e3cc;
+}
+
+.story__next[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+.story__next:focus-visible,
+.story-note__hint:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
 }
 
 /* ---------- Записка деда на верстаке ---------- */
@@ -1229,8 +1191,9 @@ kbd {
   bottom: 42px;
   transform: translateX(-50%);
   padding: 14px 24px;
-  border-radius: 999px;
-  font: 500 24px/1 var(--font-ui);
+  border: 1px solid rgb(241 213 176 / 0.17);
+  border-radius: 8px;
+  font: 600 22px/1.2 var(--font-ui);
   color: var(--ui-text);
   background: rgb(18 16 14 / 0.85);
   box-shadow: inset 0 0 0 1px var(--ui-line-strong);
@@ -1313,19 +1276,8 @@ kbd {
 .story-note__line {
   margin: 0;
   font-family: 'Caveat Variable', 'Caveat', cursive;
-  font-size: 48px;
+  font-size: 44px;
   line-height: 61px;
-  animation: note-write 700ms ease-out;
-}
-
-/* Строка «проявляется» слева направо — будто её пишут. */
-@keyframes note-write {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
 }
 
 .story-note.is-open:not(.is-reading) .story-note__hint,
@@ -1336,8 +1288,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .story-note__paper,
   .story-note__lift,
-  .story-note.is-closing .story-note__paper,
-  .story-note__line {
+  .story-note.is-closing .story-note__paper {
     animation-duration: 1ms;
   }
 }
@@ -1358,61 +1309,31 @@ kbd {
   text-shadow: 0 2px 10px rgb(0 0 0 / 0.7);
 }
 
-/* Дата поверх фото: тёмная полоса через весь экран, чтобы текст читался и на светлом небе. */
-.story__date {
-  justify-self: stretch;
+.story__date,
+.story__caption {
   display: grid;
-  place-items: center;
-  margin-top: -200px;
-  padding: 48px 0;
-  background: linear-gradient(
-    to right,
-    rgb(14 13 12 / 0) 0%,
-    rgb(14 13 12 / 0.72) 24%,
-    rgb(14 13 12 / 0.72) 76%,
-    rgb(14 13 12 / 0) 100%
-  );
-  animation: story-band 900ms var(--ui-ease);
+  justify-items: center;
+  gap: 22px;
+  max-width: 1000px;
+  padding: 32px 54px;
+  border: 1px solid rgb(241 213 176 / 0.19);
+  border-radius: 18px;
+  background: rgb(26 22 18 / 0.94);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.38);
 }
 
-/* Полоса под датой раскрывается от центра, текст проявляется из разреженного. */
-@keyframes story-band {
-  from {
-    clip-path: inset(0 50%);
-  }
-
-  to {
-    clip-path: inset(0 0);
-  }
-}
-
-@keyframes story-date-text {
-  from {
-    opacity: 0;
-    letter-spacing: 0.2em;
-  }
+.story__date {
+  border-top: 3px solid var(--ui-accent);
 }
 
 .story__date .story__text {
-  max-width: 1200px;
-  animation: story-date-text 1400ms var(--ui-ease);
-  text-shadow: 0 2px 8px rgb(0 0 0 / 0.6);
-  font-size: 56px;
-  line-height: 1.3;
-}
-
-.story__caption {
-  max-width: 1100px;
-  margin-top: -200px;
-  padding: 40px 56px;
-  border-radius: 20px;
-  background: rgb(22 21 19 / 0.88);
-  animation: ui-rise 500ms var(--ui-ease);
+  min-height: 2.5em;
+  font-size: 46px;
+  line-height: 1.25;
 }
 
 .story__caption .story__text {
-  font-size: 38px;
-  line-height: 1.4;
+  font-size: 34px;
 }
 
 .story__controls {
@@ -1693,10 +1614,13 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .story__body.is-hop,
-  .story__actor.is-talking .story__sprite,
-  .story-layer.is-done .story__next {
+  .story__box {
     animation: none;
+  }
+
+  .story__actor,
+  .story__body {
+    transition: none;
   }
 }
 

@@ -3,7 +3,7 @@
  * build-characters — генератор пиксельных портретов персонажей для сцен истории.
  *
  * Каждый персонаж — бюст по пояс в три четверти, лицом вправо, 120×160 пикселей арта.
- * Кадры в одной ленте: 0 — молчит, 1 — говорит (рот открыт), 2 — моргает.
+ * Кадры в одной ленте: спокойное лицо, рот приоткрыт, рот открыт, моргание.
  * Персонажа справа экрана игра отражает по горизонтали, чтобы он смотрел на собеседника.
  *
  * Порядок слоёв у всех одинаковый, чтобы ничего не «налезало»:
@@ -23,7 +23,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = `${ROOT}public/assets/images/characters/`;
 const W = 120;
 const H = 160;
-const FRAMES = ['idle', 'talk', 'blink'];
+const FRAMES = ['idle', 'talkSoft', 'talk', 'blink'];
 const OUTLINE = '#1c1512';
 
 const svg = (body) =>
@@ -33,6 +33,9 @@ const px = (x, y, w, h, fill) =>
 const shape = (d, fill, outline = true) =>
   `<path d="${d}" fill="${fill}"${outline ? ` stroke="${OUTLINE}" stroke-width="1"` : ''}/>`;
 const line = (d, color) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="1"/>`;
+const fabric = (outline, color, pattern) =>
+  shape(outline, color) +
+  `<clipPath id="fabric"><path d="${outline}"/></clipPath><g clip-path="url(#fabric)">${pattern}</g>`;
 
 // ---------- Каркас ----------
 
@@ -76,14 +79,13 @@ function torso(c) {
  * Боковая плоскость лица (от скулы к уху) в тени — так голова объёмная, а не плоский блин.
  */
 const HEAD =
-  'M 62 14 Q 78 13 84 26 Q 87 34 87 42 Q 87 50 85 57 Q 84 63 82 68 Q 80 73 76 75 L 66 75 Q 59 73 55 68 Q 49 62 47 53 L 45 40 Q 46 17 62 14 Z';
+  'M 62 14 Q 78 13 84 26 Q 87 34 87 42 Q 87 50 85 57 Q 84 64 81 69 Q 78 74 72 75 Q 65 75 59 71 Q 50 65 47 53 L 45 40 Q 46 17 62 14 Z';
 const SIDE_PLANE =
-  'M 46 38 Q 49 31 54 28 Q 53 42 55 54 Q 56 63 59 71 Q 55 68 53 65 Q 48 60 47 53 Z';
+  'M 46 38 Q 49 31 54 28 Q 53 42 55 54 Q 56 64 62 72 Q 53 68 49 58 Q 46 51 46 38 Z';
 const SIDE_SOFT =
-  'M 54 28 Q 56 30 56 34 Q 55 44 57 54 Q 58 63 61 72 L 59 71 Q 56 63 55 54 Q 53 42 54 28 Z';
-const JAW_SHADOW =
-  'M 60 71 Q 66 74 76 74 Q 80 72 82 68 L 82 71 Q 80 75 76 76 L 66 76 Q 61 74 60 71 Z';
-const NECK = 'M 54 60 L 72 68 L 73 92 L 51 92 Z';
+  'M 54 28 Q 56 30 56 34 Q 55 44 57 54 Q 58 64 65 73 L 62 72 Q 56 64 55 54 Q 53 42 54 28 Z';
+const JAW_SHADOW = 'M 59 68 Q 66 73 73 72 Q 77 71 80 68 Q 77 73 72 74 Q 65 74 60 71 Z';
+const NECK = 'M 54 60 L 72 68 Q 70 80 74 92 L 51 92 Q 54 76 54 60 Z';
 const EAR = 'M 52 42 Q 45 41 44 47 Q 44 55 50 57 L 53 55 L 53 44 Z';
 
 const mix = (a, b) => {
@@ -108,18 +110,21 @@ function head(p, frame) {
   let o = '';
   // Шея: тень от подбородка, свет справа.
   o += shape(NECK, s.base);
-  o += shape('M 54 60 L 72 68 L 72 76 L 53 72 Z', s.shade, false);
-  o += px(53, 72, 4, 20, s.shade);
-  o += px(69, 78, 3, 14, s.hi);
+  o += shape(
+    'M 55 66 L 71 70 L 71 77 Q 64 79 58 76 L 56 91 L 52 91 Q 54 80 55 66 Z',
+    s.shade,
+    false,
+  );
+  o += shape('M 69 79 L 71 78 Q 71 86 73 91 L 70 91 Z', s.mid, false);
   // Голова и объём.
   o += shape(HEAD, s.base);
   o += shape(SIDE_SOFT, s.mid, false);
   o += shape(SIDE_PLANE, s.shade, false);
-  o += shape(JAW_SHADOW, s.shade, false);
+  o += shape(JAW_SHADOW, s.mid, false);
   o += shape('M 64 16 Q 77 16 82 26 L 76 23 Q 70 19 64 18 Z', s.hi, false); // лоб
   o += px(80, 47, 3, 2, s.hi); // дальняя скула на свету
   o += px(65, 48, 3, 1, s.hi); // ближняя скула
-  o += px(74, 70, 3, 2, s.hi); // подбородок
+  o += px(72, 69, 4, 1, s.hi); // подбородок
   // Ухо.
   o += shape(EAR, s.mid);
   o += px(46, 45, 1, 7, s.deep);
@@ -182,6 +187,10 @@ function head(p, frame) {
     o += px(71, 62, 7, 1, '#8c4a42');
     o += px(71, 63, 7, 1, s.lip);
     o += px(72, 64, 5, 1, s.shade);
+  } else if (frame === 'talkSoft') {
+    o += px(70, 60, 8, 2, s.deep);
+    o += px(72, 60, 5, 1, '#53302b');
+    o += px(71, 62, 6, 1, s.lipHi ?? s.base);
   } else {
     o += px(70, 60, 9, 1, s.deep); // линия рта
     o += px(71, 59, 7, 1, s.lip); // верхняя губа
@@ -234,19 +243,17 @@ function grandson(frame) {
   let o = '';
   o += torso(jacket);
   // Толстовка в распахнутой куртке: дальше от света — темнее.
-  o += shape('M 50 100 L 77 100 Q 78 130 81 160 L 55 160 Q 54 130 50 100 Z', '#6b6d75');
-  o += shape('M 50 100 L 57 100 Q 59 130 61 160 L 55 160 Q 54 130 50 100 Z', '#585a62', false);
+  o += shape('M 50 105 L 76 105 Q 78 132 81 160 L 55 160 Q 54 134 50 105 Z', '#6b6d75');
+  o += shape('M 50 107 L 57 110 Q 59 139 61 160 L 55 160 Q 54 130 50 107 Z', '#585a62', false);
   o += px(60, 136, 18, 1, '#55575e'); // карман-кенгуру
   o += line('M 60 136 L 58 160', '#55575e');
   o += line('M 77 136 L 79 160', '#55575e');
   o += '<g transform="translate(0 17)">';
   o += head(p, frame);
   // Щетина по челюсти и над губой.
-  o += shape(
-    'M 59 66 Q 67 74 76 73 Q 80 71 81 67 L 82 63 Q 81 70 75 72 Q 67 73 60 67 Z',
-    '#b48366',
-    false,
-  );
+  o += px(63, 68, 1, 1, '#b48366');
+  o += px(68, 71, 2, 1, '#b48366');
+  o += px(77, 68, 1, 1, '#b48366');
   o += px(71, 57, 7, 1, '#c28f72');
   // Волосы: короткая стрижка, чёлка набок, висок и затылок.
   o += shape(
@@ -257,15 +264,17 @@ function grandson(frame) {
   o += px(51, 26, 2, 6, '#3a2e26');
   o += px(52, 38, 2, 9, '#2a211c'); // висок
   o += '</g>';
-  // Ворот толстовки и шнурки.
-  o += shape('M 51 99 Q 63 106 76 99 L 76 102 Q 63 110 51 102 Z', '#7b7d85');
-  o += px(60, 105, 1, 9, '#bfc0c4');
-  o += px(70, 105, 1, 9, '#bfc0c4');
-  o += px(60, 114, 1, 1, '#8a8b90');
-  o += px(70, 114, 1, 1, '#8a8b90');
+  // Горловина облегает основание шеи; передний край закрывает низ шейного спрайта.
+  o += shape('M 50 103 L 55 104 Q 64 110 73 105 L 77 102 L 77 113 L 53 114 Z', '#6b6d75', false);
+  o += line('M 54 105 Q 64 111 74 106', '#3a3a43');
+  o += line('M 56 108 Q 65 113 73 109', '#83858d');
+  o += px(61, 111, 1, 8, '#bfc0c4');
+  o += px(70, 111, 1, 7, '#bfc0c4');
+  o += px(61, 119, 1, 1, '#8a8b90');
+  o += px(70, 118, 1, 1, '#8a8b90');
   // Отвороты косухи и молнии по краям.
-  o += shape('M 45 98 L 55 103 L 53 126 L 41 110 Z', '#36343e');
-  o += shape('M 77 98 L 88 97 L 92 111 L 79 126 Z', '#36343e');
+  o += shape('M 45 99 L 54 104 L 54 126 L 42 110 Z', '#36343e');
+  o += shape('M 75 105 L 87 99 L 91 111 L 79 126 Z', '#36343e');
   o += px(80, 106, 7, 1, '#5a5764'); // блик на коже
   o += line('M 53 127 Q 55 145 55 160', '#4a4852');
   o += line('M 79 127 Q 79 145 81 160', '#4a4852');
@@ -287,9 +296,10 @@ function palych(frame) {
   let o = '';
   o += torso(jacket);
   // Клетчатая рубашка в V-вырезе куртки (куртка застёгнута до груди).
-  o += shape('M 50 100 L 77 100 L 65 128 Z', '#7a4c3c');
-  for (let y = 103; y < 126; y += 4) o += px(52, y, 24, 1, '#5e3a2e');
-  for (let x = 55; x < 76; x += 4) o += px(x, 100, 1, 26, '#95614f');
+  let checks = '';
+  for (let y = 103; y < 126; y += 4) checks += px(50, y, 27, 1, '#5e3a2e');
+  for (let x = 55; x < 76; x += 4) checks += px(x, 100, 1, 28, '#95614f');
+  o += fabric('M 50 100 L 77 100 L 65 128 Z', '#7a4c3c', checks);
   o += '<g transform="translate(0 17)">';
   o += head(p, frame);
   // Седые виски из-под кепки.
@@ -342,9 +352,10 @@ function grandpa(frame) {
   let o = '';
   o += torso(coat);
   // Свитер в V-вырезе пиджака: вязка — косички и ряды.
-  o += shape('M 49 100 L 77 100 L 63 136 Z', '#7a3a38');
-  for (let y = 108; y < 132; y += 6) o += px(52, y, 24, 1, '#5f2c2b');
-  for (let x = 57; x < 74; x += 5) o += px(x, 103, 1, 28, '#8e4a45');
+  let knit = '';
+  for (let y = 108; y < 132; y += 6) knit += px(49, y, 28, 1, '#5f2c2b');
+  for (let x = 57; x < 74; x += 5) knit += px(x, 103, 1, 33, '#8e4a45');
+  o += fabric('M 49 100 L 77 100 L 63 136 Z', '#7a3a38', knit);
   o += shape('M 50 100 Q 63 109 76 100 L 75 104 Q 63 113 51 104 Z', '#6a3030'); // резинка ворота
   o += '<g transform="translate(0 17)">';
   o += head(p, frame);

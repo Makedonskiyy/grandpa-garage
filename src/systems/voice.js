@@ -8,24 +8,28 @@ const clips = import.meta.glob('../assets/voice/*.mp3', {
 let playing;
 
 export function stopVoice() {
-  playing?.pause();
+  const voice = playing;
   playing = null;
+  voice?.pause();
 }
 
-export function playVoice(key) {
+export function playVoice(key, onFinished) {
   stopVoice();
   const url = clips[`../assets/voice/${key}.mp3`];
   const volume = effectiveVolume('sfx');
-  if (!url || volume === 0) return false;
+  if (!url || volume === 0) return null;
   const voice = new Audio(url);
   voice.volume = volume;
   playing = voice;
   const release = () => {
-    if (playing === voice) playing = null;
+    if (playing !== voice) return;
+    playing = null;
+    onFinished?.();
   };
   voice.addEventListener('ended', release, { once: true });
+  voice.addEventListener('error', release, { once: true });
   void voice.play().catch(release);
-  return true;
+  return voice;
 }
 
 onSettingsChange(() => {

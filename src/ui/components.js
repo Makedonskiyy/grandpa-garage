@@ -20,18 +20,19 @@ function wire(node, onClick) {
 /**
  * Обычная веб-кнопка нового стиля (макет меню): скруглённая, со шрифтом интерфейса (Onest) и иконкой.
  * Варианты: primary — оранжевая главная, light — светлая (гараж), dark — тёмная (меню, окна).
- * @param {{ variant?: 'primary'|'light'|'dark', icon?: string, disabled?: boolean, title?: string, className?: string }} [opts]
+ * @param {{ variant?: 'primary'|'light'|'dark', icon?: string, disabled?: boolean, title?: string, className?: string, clickSfx?: string }} [opts]
  */
 export function webButton(
   label,
   onClick,
-  { variant = 'light', icon, disabled, title, className = '' } = {},
+  { variant = 'light', icon, disabled, title, className = '', clickSfx } = {},
 ) {
   const cls = ['wbtn', `wbtn--${variant}`, className].filter(Boolean).join(' ');
-  const node = el('button', { class: cls, type: 'button', disabled, title }, [
-    icon ? makeIcon(icon) : null,
-    el('span', { class: 'wbtn__label', text: label }),
-  ]);
+  const node = el(
+    'button',
+    { class: cls, type: 'button', disabled, title, 'data-click-sfx': clickSfx },
+    [icon ? makeIcon(icon) : null, el('span', { class: 'wbtn__label', text: label })],
+  );
   return wire(node, onClick);
 }
 

@@ -54,6 +54,7 @@ export function openModal(build, { id, title, size = 'md' } = {}) {
       class: 'modal__close',
       type: 'button',
       'aria-label': 'Закрыть',
+      'data-click-sfx': SFX.BACK,
       onclick: close,
     },
     icon('close'),

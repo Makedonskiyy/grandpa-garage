@@ -375,6 +375,7 @@ export class GarageScene extends BaseScene {
               class: `gtile${id === this.view.tile ? ' is-active' : ''}`,
               type: 'button',
               'aria-pressed': String(id === this.view.tile),
+              'data-click-sfx': '',
               onclick: () => this.#openTile(id === this.view.tile ? null : id),
             },
             [
@@ -430,6 +431,7 @@ export class GarageScene extends BaseScene {
         {
           class: 'gside__back',
           type: 'button',
+          'data-click-sfx': '',
           'aria-label': t('garage.back'),
           title: t('garage.back'),
           onclick: () => this.#openTile(null),
@@ -585,8 +587,8 @@ export class GarageScene extends BaseScene {
                   type: 'button',
                   role: 'tab',
                   'aria-selected': String(sid === slotId),
+                  'data-click-sfx': SFX.TAB,
                   onclick: () => {
-                    audio.playSfx(SFX.TAB);
                     this.view.slot = sid;
                     this.hover = null;
                     this.#render();
@@ -846,6 +848,7 @@ export class GarageScene extends BaseScene {
             type: 'button',
             role: 'tab',
             'aria-selected': String(g === group),
+            'data-click-sfx': SFX.TAB,
             onclick: () => {
               this.view.look = g;
               this.#render();
@@ -863,6 +866,7 @@ export class GarageScene extends BaseScene {
           type: 'button',
           'aria-label': c.name,
           'aria-pressed': String(value === c.id),
+          'data-click-sfx': '',
           style: c.hex ? { background: c.hex } : {},
           onclick: () => this.#paint(group, c.id),
         }),

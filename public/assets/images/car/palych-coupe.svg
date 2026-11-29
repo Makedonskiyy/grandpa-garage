@@ -2,12 +2,21 @@
 <title>Купе Палыча — кузов, вид со стороны водителя</title>
 <defs>
 <linearGradient id="lacquer" x1="0" y1="0" x2=".08" y2="1">
-<stop stop-color="#463155"/><stop offset=".32" stop-color="#b092c4"/><stop offset=".45" stop-color="#795389"/><stop offset=".58" stop-color="#624075"/><stop offset=".72" stop-color="#382541"/><stop offset=".85" stop-color="#573b6b"/><stop offset="1" stop-color="#2c2034"/>
+<stop stop-color="#5a416a"/><stop offset=".18" stop-color="#5a416a"/>
+<stop offset=".18" stop-color="#826199"/><stop offset=".34" stop-color="#826199"/>
+<stop offset=".34" stop-color="#9c77ad"/><stop offset=".43" stop-color="#9c77ad"/>
+<stop offset=".43" stop-color="#775286"/><stop offset=".54" stop-color="#775286"/>
+<stop offset=".54" stop-color="#654274"/><stop offset=".65" stop-color="#654274"/>
+<stop offset=".65" stop-color="#4f345c"/><stop offset=".77" stop-color="#4f345c"/>
+<stop offset=".77" stop-color="#62446e"/><stop offset=".87" stop-color="#62446e"/>
+<stop offset=".87" stop-color="#44304e"/>
 </linearGradient>
 <radialGradient id="lens-light"><stop stop-color="#fffffa"/><stop offset=".55" stop-color="#faffff"/><stop offset="1" stop-color="#adcddd"/></radialGradient>
 <radialGradient id="halo"><stop stop-color="#e0f4ff" stop-opacity=".62"/><stop offset="1" stop-color="#d7f0ff" stop-opacity="0"/></radialGradient>
 <linearGradient id="glass" x2="0" y2="1">
-<stop stop-color="#344452"/><stop offset=".48" stop-color="#293845"/><stop offset="1" stop-color="#111a24"/>
+<stop stop-color="#344452"/><stop offset=".36" stop-color="#344452"/>
+<stop offset=".36" stop-color="#273645"/><stop offset=".72" stop-color="#273645"/>
+<stop offset=".72" stop-color="#16222e"/>
 </linearGradient>
 <radialGradient id="tail-lens" cx=".38" cy=".32" r=".72">
 <stop stop-color="#d85760"/><stop offset=".58" stop-color="#a62840"/><stop offset="1" stop-color="#601c30"/>

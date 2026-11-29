@@ -22,7 +22,7 @@ export class IntroScene extends BaseScene {
     this.cameras.main.setBackgroundColor('#000000');
 
     const stage = new StoryStage(this);
-    stage.addControl(webButton(t('dialog.skip'), () => this.#finish()));
+    stage.addControl(webButton(t('dialog.skip'), () => stage.finish()));
     await stage.play('intro');
     this.#finish();
   }

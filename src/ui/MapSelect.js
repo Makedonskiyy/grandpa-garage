@@ -5,6 +5,8 @@ import { t } from '../systems/strings.js';
 import { getTest } from '../systems/simulate.js';
 import { predict } from '../systems/drive.js';
 import { gameState } from '../gameState.js';
+import { SFX } from '../config/constants.js';
+import { audio } from '../systems/AudioManager.js';
 import '../styles/map-select-refresh.css';
 
 export const TRIAL_MAPS = ['trial', 'trial_track', 'trial_free'];
@@ -31,8 +33,8 @@ export function openMapSelect(root, onPick, { start } = {}) {
     return { id, test, title, kind, locked, verdict };
   });
 
-  const back = webButton(t('maps.back'), close, { icon: 'back' });
-  const go = webButton('', launch, { variant: 'primary', icon: 'play' });
+  const back = webButton(t('maps.back'), close, { icon: 'back', clickSfx: SFX.BACK });
+  const go = webButton('', launch, { variant: 'primary', icon: 'play', clickSfx: '' });
   const heading = el('h1', { id: 'map-picker-title', text: t('maps.title') });
   const rows = tracks.map(({ title, kind, locked, test }, i) =>
     el('button', { class: 'map-picker__route', type: 'button', onclick: () => show(i) }, [
@@ -103,6 +105,7 @@ export function openMapSelect(root, onPick, { start } = {}) {
   function launch() {
     const { id, locked } = tracks[index];
     if (locked) return;
+    audio.playSfx(SFX.CONFIRM);
     if (id !== 'race') gameState.trialMap = id;
     close();
     onPick(id);
