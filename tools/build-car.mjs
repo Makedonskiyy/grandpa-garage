@@ -380,8 +380,6 @@ const HEAD_BIG = [
   [757, 159],
   [756.6, 151.2],
 ];
-// Секции фары (по x) и блики ламп — как на чертёжной фаре, только крупнее.
-const LAMPS = [{ glint: [779, 160] }, { glint: [803, 162] }];
 const MIRROR_BOX = { x0: 490, x1: 526, y0: 92, y1: 114 };
 // Плечо и линия двери — для полос света (сами линии рисует чертёж).
 const SHOULDER = X2([
@@ -403,18 +401,16 @@ const BODIES = {
   body_rusty: { base: 'car_base', paint: 'car_paint', tone: 'car_tone', style: 'rust' },
   body_restored: {
     style: 'restored',
-    lower:
-      'Q835 207 831 226 L831 245 Q830 251 819 251 H727 L617 248 H258 L126 248 Q88 247 43 235 Q27 230 26 218Z',
+    lower: 'L617 248 H258 L126 248 Q88 247 43 235 Q27 230 26 218Z',
   },
   body_cage: {
     style: 'cage',
-    lower:
-      'Q840 206 834 227 L833 248 Q832 255 818 256 H727 L618 253 H257 L127 253 Q87 251 40 236 Q25 230 25 218Z',
+    lower: 'L618 253 H257 L127 253 Q87 251 40 236 Q25 230 25 218Z',
   },
   body_light: {
     style: 'light',
-    lower:
-      'Q843 187 838 211 L831 231 L831 252 Q831 255 824 255 H724 L619 249 H257 Q185 249 125 249 Q84 248 40 234 Q25 230 25 218Z',
+    lower: 'L619 249 H257 Q185 249 125 249 Q84 248 40 234 Q25 230 25 218Z',
+    blackSills: true,
   },
 };
 
@@ -444,13 +440,14 @@ async function cleanSilhouette(lower) {
   const panels = await maskFromPath(
     'M24 176 C24 168 27 164 31 160 L34 118 Q35 101 53 95 L119 95 Q135 95 147 92 ' +
       'L266 48 Q279 41 301 39 Q400 30 471 45 Q482 47 490 54 L590 108 Q601 111 611 108 ' +
-      'Q714 116 783 136 Q823 147 826 158 L829 179 ' +
+      'Q714 116 783 136 Q823 147 826 158 L829 179 Q840 184 839 197 ' +
+      'Q838 211 831 230 L831 253 Q831 255 827 255 H724 ' +
       lower,
   );
   return panels.minus(...[AXR, AXF].map((x) => ellipseMask(x, AXY, ARCH_R, ARCH_R)));
 }
 
-async function bodyMasks(lower) {
+async function bodyMasks({ lower, blackSills } = {}) {
   const m = await loadMaps();
   if (lower) {
     m.body = await cleanSilhouette(lower);
@@ -460,7 +457,13 @@ async function bodyMasks(lower) {
   // Обычный GT-R: под передним бампером — сплошная чёрная губа, сзади — чёрная кромка.
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++)
-      if (m.body.at(x, y) && ((x > 700 && y >= 240) || (x < 150 && y >= 232))) m.dark.put(x, y);
+      if (
+        m.body.at(x, y) &&
+        ((x > 700 && y >= 240) ||
+          (x < 150 && y >= 232) ||
+          (blackSills && x >= 258 && x <= 619 && y >= 240))
+      )
+        m.dark.put(x, y);
   m.side = m.door.or(m.quarter);
   m.glass = m.side.or(m.wind, m.rear);
   m.vent = polyMask(LOWER_VENT);
@@ -724,11 +727,6 @@ function drawLights(base, m) {
       // Косой блик по стеклу.
       if (Math.abs(x - 2 * y - (790 - 2 * 158)) < 1.5 && t < 0.7) c = C.lensGlare;
       if (Math.abs(x + 0.5 - HEAD_DIVIDER) < 0.8 && t > 0.12) c = C.chromeLo;
-      // Блик лампы в каждой секции — две точки на хроме, без нарисованных кругов.
-      for (const L of LAMPS) {
-        const [gx, gy] = L.glint;
-        if (Math.abs(x - gx) <= 1 && Math.abs(y - gy) <= 1) c = C.lensGlare;
-      }
       base.set(x, y, c);
     }
   paintLens(base, m.turn, C.amberEdge, '#8a4c14', '#c98a3c', '#5a300c');
@@ -782,21 +780,44 @@ function layerBrake(m) {
   return p;
 }
 
-/** Оттенок задаётся для всей фактуры линз, включая тёмную нижнюю часть отражателя. */
+/** Светлые ступени у верхней кромки, широкие грани отражателей и тёмный низ линзы. */
 function layerHeadlight(m) {
   const p = new Pix();
-  const lampFalloff = LAMPS.map(({ glint: [x, y] }) => ellipseK(x, y, 5, 4));
-  for (let y = 145; y < 180; y++)
-    for (let x = 756; x < 825; x++) {
-      if (!m.head.at(x, y) || m.head.edge(x, y) || m.turn.at(x, y)) continue;
-      if (Math.abs(x + 0.5 - HEAD_DIVIDER) < 0.9) continue;
-      const t = Math.max(0, Math.min(1, (y - 149) / 27));
-      const gradient = 0.94 - t * 0.65;
-      const k = lampFalloff[x < HEAD_DIVIDER ? 0 : 1](x, y);
-      const glint = Math.max(0, 1 - k * k) * 0.22;
-      const streak = Math.abs(x - 2 * y + 474) < 1.5 && t < 0.7 ? 0.18 : 0;
-      p.set(x, y, gray(Math.min(1, gradient + glint + streak)));
+  const glass = m.head.minus(m.turn);
+  const clear = (x, y) =>
+    glass.at(x, y) && !m.head.edge(x, y) && Math.abs(x + 0.5 - HEAD_DIVIDER) >= 0.9;
+  const reflectors = polyMask([
+    [770, 156],
+    [783, 157],
+    [785, 164],
+    [780, 166],
+    [771, 164],
+  ]).or(
+    polyMask([
+      [790, 158],
+      [807, 160],
+      [816, 165],
+      [818, 169],
+      [809, 168],
+      [791, 164],
+    ]),
+  );
+  for (let x = 756; x < 825; x++) {
+    let top = 146;
+    while (top < 178 && !clear(x, top)) top++;
+    for (let y = top; y < 178; y++) {
+      if (!clear(x, y)) continue;
+      const depth = y - top;
+      let value =
+        depth < 3 ? 0.98 : depth < 8 ? 0.82 : depth < 15 ? 0.64 : depth < 21 ? 0.44 : 0.28;
+      if (reflectors.at(x, y)) value = Math.max(value, 0.84);
+      // Короткие ребра на отражателях и косой блик на обеих секциях.
+      if (reflectors.at(x, y) && x % 5 === 1) value = 0.72;
+      if (Math.abs(x - 2 * y + 474) < 1.4 && depth >= 3 && depth < 15) value = 0.97;
+      if (y >= 173 && depth >= 16) value = 0.26;
+      p.set(x, y, gray(value));
     }
+  }
   return p;
 }
 
@@ -1257,7 +1278,7 @@ async function main() {
 
   const bodies = {};
   for (const [id, variant] of Object.entries(BODIES)) {
-    const mask = variant.lower ? await bodyMasks(variant.lower) : m;
+    const mask = variant.lower ? await bodyMasks(variant) : m;
     const { base, paint, tone } = drawBody(mask, Boolean(variant.lower));
     const key = `car_body_${variant.style}`;
     const textures = {

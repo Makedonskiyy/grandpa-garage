@@ -72,6 +72,7 @@ export function preloadCar(scene) {
   scene.load.once(Phaser.Loader.Events.COMPLETE, () => {
     const keys = [...new Set(IMAGES), ...WHEEL_SHEETS];
     for (const key of keys) scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    scene.textures.get('car_headlight').setFilter(Phaser.Textures.FilterMode.NEAREST);
   });
 }
 
@@ -508,6 +509,7 @@ export class CarRig extends Phaser.GameObjects.Container {
     this.lensTint = tint;
     const source = this.scene.textures.get('car_headlight').getSourceImage();
     const canvas = this.#canvasLayer('lens', source);
+    canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
     const ctx = canvas.getContext();
     ctx.clearRect(0, 0, source.width, source.height);
     ctx.drawImage(source, 0, 0);
@@ -524,7 +526,7 @@ export class CarRig extends Phaser.GameObjects.Container {
 
   setHeadlightPreview(on) {
     this.beam.setVisible(this.night || on).setAlpha(this.night ? 0.85 : 0.62);
-    this.headlightGlow.setAlpha(this.night ? 0.57 : on ? 0.37 : 0.1);
+    this.headlightGlow.setAlpha(this.night ? 0.57 : on ? 0.26 : 0.08);
   }
 
   deflateTire(axle) {
