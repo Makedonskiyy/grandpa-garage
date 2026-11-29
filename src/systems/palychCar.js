@@ -4,6 +4,9 @@ import { groundShadow } from './groundShadow.js';
 
 const unitsPerMm = (car.wheels.front.x - car.wheels.rear.x) / 2665;
 export const coupeLength = 4515 * unitsPerMm;
+// Видимые края кузова внутри SVG. Поля сохраняют привязку колёс к осям.
+const frontOverCenter = (0.981 - 0.5) * coupeLength;
+const rearOverCenter = (0.5 - 0.017) * coupeLength;
 
 export function buildRivalCar(scene, { x, y, scale = 1 }) {
   const rig = scene.add.container(x, y).setScale(scale);
@@ -38,7 +41,8 @@ export function buildRivalCar(scene, { x, y, scale = 1 }) {
   rig.add(body);
   const suspension = createSuspension();
   let speed = 0;
-  rig.front = (coupeLength * scale) / 2;
+  rig.front = frontOverCenter * scale;
+  rig.rear = rearOverCenter * scale;
   rig.stepDistance = (dt, meters) => {
     if (dt <= 0) return;
     const nextSpeed = meters / dt;

@@ -46,7 +46,7 @@ export class PalychScene extends BaseScene {
     await new Promise((resolve) =>
       this.tweens.add({
         targets: rival,
-        x: CENTER_X + BUMPER_GAP / 2 + rivalHalfWidth,
+        x: CENTER_X + BUMPER_GAP / 2 + rival.front,
         duration: 2200,
         ease: 'Cubic.easeOut',
         onUpdate: () => {

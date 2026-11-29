@@ -371,8 +371,7 @@ export class RaceScene extends BaseScene {
     }
     // Палыч за кадром — метка у края на высоте его полосы.
     const rx = this.rival.x;
-    const half = this.rival.front;
-    const off = rx - half > 640 ? 'right' : rx + half < 0 ? 'left' : null;
+    const off = rx - this.rival.rear > 640 ? 'right' : rx + this.rival.front < 0 ? 'left' : null;
     this.$edge.hidden = !off;
     if (off) {
       this.$edge.dataset.side = off;
