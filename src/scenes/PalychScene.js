@@ -1,5 +1,5 @@
 import { BaseScene } from './BaseScene.js';
-import { SCENES, MUSIC, AMB, WORLD } from '../config/constants.js';
+import { SCENES, AMB, WORLD } from '../config/constants.js';
 import { buildCar } from '../systems/buildCar.js';
 import { buildRivalCar, coupeLength } from '../systems/palychCar.js';
 import { StoryStage } from '../systems/StoryStage.js';
@@ -25,7 +25,7 @@ export class PalychScene extends BaseScene {
 
   async create() {
     this.enter();
-    audio.playMusic(MUSIC.GARAGE);
+    audio.stopMusic();
     this.ambience = AMB.COOP;
     audio.playAmbience(this.ambience);
     this.add.image(0, 0, `story_${YARD}`).setOrigin(0);

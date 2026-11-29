@@ -199,6 +199,7 @@ export class StoryStage {
   /** Проигрывает последовательность; промис завершается после последней реплики. */
   play(sequenceName) {
     this.finish(false);
+    audio.stopMusic();
     this.layer.classList.add('is-open');
     return new Promise((resolve) => {
       this.resolve = resolve;

@@ -45,11 +45,11 @@ export function createEngineVoice(context, destination, build = {}) {
   exhaust.osc.setPeriodicWave(
     context.createPeriodicWave(new Float32Array(harmonics.length), harmonics),
   );
-  const crank = oscillator('triangle', turbo ? 0.48 : tuned ? 0.27 : 0.15, filter);
+  const crank = oscillator('triangle', 0, filter);
   const whistle = turbo ? oscillator('sine', 0, output) : null;
-  const cut = oscillator('square', 0, ignition.gain);
-  cut.osc.frequency.value = chip ? 14 : 8;
-  const bark = oscillator('triangle', 0, filter);
+  const cut = oscillator('sine', 0, ignition.gain);
+  cut.osc.frequency.value = chip ? 12 : 8;
+  const exhaustResonance = oscillator('sine', 0, filter);
   const hiss = context.createBufferSource();
   const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
   const samples = buffer.getChannelData(0);
@@ -65,26 +65,8 @@ export function createEngineVoice(context, destination, build = {}) {
   intake.connect(air);
   air.connect(output);
   hiss.start();
-  const pop = context.createGain();
-  pop.gain.value = 0;
-  const muffler = context.createBiquadFilter();
-  muffler.frequency.value = 950;
-  hiss.connect(muffler);
-  muffler.connect(pop);
-  pop.connect(output);
-  const thump = oscillator('sine', 0, output);
-  function exhaustPop(time, level) {
-    pop.gain.setValueAtTime(level, time);
-    pop.gain.setTargetAtTime(0, time, 0.017);
-    thump.osc.frequency.setValueAtTime(155, time);
-    thump.osc.frequency.exponentialRampToValueAtTime(68, time + 0.055);
-    thump.level.gain.setValueAtTime(level * 0.55, time);
-    thump.level.gain.setTargetAtTime(0, time, 0.024);
-  }
   let boost = 0;
-  let lastHeavyLoad = -Infinity;
   let lastTime = context.currentTime;
-  let lastPop = -Infinity;
   let stopped = false;
   return {
     update(run, input = {}) {
@@ -100,49 +82,32 @@ export function createEngineVoice(context, destination, build = {}) {
       const pulseRate = tuned ? 4.6 : turbo ? 3.2 : 5.4;
       const pulseDepth = tuned ? 0.11 : turbo ? 0.045 : 0.024;
       const idlePulse = Math.sin(now * 2 * Math.PI * pulseRate) * pulseDepth * idle;
-      const demand = Math.min(1, Math.max(0, (rpm - 2200) / 3700)) * load;
-      if (gas >= 0.78) lastHeavyLoad = now;
-      const lifted = gas < 0.38 && now - lastHeavyLoad < 0.24;
-      if (lifted) lastHeavyLoad = -Infinity;
-      const release = turbo && boost > 0.25 && lifted;
-      boost += (demand - boost) * (1 - Math.exp(-(now - lastTime) / 0.22));
-      lastTime = now;
-      if (rev > 0.7 && lifted && now - lastPop > 0.8) {
-        const level = 0.42 + pipe * 0.9;
-        exhaustPop(now + 0.025, level);
-        exhaustPop(now + 0.16, level * 0.72);
-        lastPop = now;
-      }
-
-      const set = (param, value, tau = 0.035) =>
-        param.setTargetAtTime(value, context.currentTime, tau);
+      const set = (param, value, tau = 0.04) => param.setTargetAtTime(value, now, tau);
       const limiterLoad = gas * Math.max(0, Math.min(1, (rev - 0.98) / 0.02));
-      set(ignition.gain, 1 - limiterLoad * 0.3 + idlePulse);
-      set(cut.level.gain, limiterLoad * 0.24);
-      set(bark.osc.frequency, rpm / 10);
-      set(bark.level.gain, load * ((chip ? 0.26 : 0) + induction * 0.15));
+      set(ignition.gain, 1 - limiterLoad * 0.12 + idlePulse);
+      set(cut.level.gain, limiterLoad * 0.085);
+      set(exhaustResonance.osc.frequency, rpm / 10);
+      set(exhaustResonance.level.gain, load * (pipe * 0.13 + induction * 0.05));
       set(exhaust.osc.frequency, rpm / 20);
-      set(crank.osc.frequency, rpm / 60);
-      set(crank.level.gain, (turbo ? 0.48 : tuned ? 0.27 : 0.15) * (1 + idle * 0.3));
+      set(crank.osc.frequency, rpm / 30);
+      set(crank.level.gain, (turbo ? 0.32 : tuned ? 0.23 : 0.19) * (1 + idle * 0.3));
       set(
         filter.frequency,
-        300 +
-          420 * rev +
-          load * (1050 + 1100 * pipe + (tuned ? 450 : 0)) +
-          350 * pipe +
-          idle * ((tuned ? 220 : turbo ? -70 : 0) + induction * 95),
+        310 +
+          400 * rev +
+          load * (780 + 650 * pipe + (tuned ? 260 : 0)) +
+          180 * pipe +
+          idle * (tuned ? 140 : 0),
       );
-      if (release) air.gain.setValueAtTime(0.74, now);
-      set(intake.frequency, 480 + rev * (1050 + induction * 1800));
-      set(
-        air.gain,
-        0.012 + load * (0.07 + induction * 0.45) + overrun * 0.035,
-        turbo ? 0.1 : 0.035,
-      );
-      set(output.gain, (0.12 + load * 0.17 + overrun * 0.07) * (1 + pipe * 0.25));
+      set(intake.frequency, 360 + rev * (620 + induction * 450));
+      set(air.gain, 0.006 + load * (0.024 + induction * 0.09), 0.09);
+      set(output.gain, (0.13 + load * 0.16 + overrun * 0.045) * (1 + pipe * 0.18));
       if (whistle) {
-        set(whistle.osc.frequency, 1400 + boost * 2600, 0.16);
-        set(whistle.level.gain, boost * 0.13, 0.12);
+        const demand = Math.min(1, Math.max(0, (rpm - 2500) / 3600)) * load;
+        boost += (demand - boost) * (1 - Math.exp(-(now - lastTime) / 0.25));
+        lastTime = now;
+        set(whistle.osc.frequency, 760 + boost * 920, 0.14);
+        set(whistle.level.gain, boost * 0.048, 0.12);
       }
     },
     stop() {

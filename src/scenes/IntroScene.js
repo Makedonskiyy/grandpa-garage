@@ -1,7 +1,6 @@
 import { BaseScene } from './BaseScene.js';
-import { SCENES, MUSIC } from '../config/constants.js';
+import { SCENES } from '../config/constants.js';
 import { StoryStage } from '../systems/StoryStage.js';
-import { audio } from '../systems/AudioManager.js';
 import { webButton } from '../ui/components.js';
 import { gameState } from '../gameState.js';
 import { t } from '../systems/strings.js';
@@ -18,7 +17,6 @@ export class IntroScene extends BaseScene {
 
   async create() {
     this.enter();
-    audio.playMusic(MUSIC.INTRO);
     this.cameras.main.setBackgroundColor('#000000');
 
     const stage = new StoryStage(this);

@@ -103,7 +103,7 @@ for (const [key, seconds, mix, calls, passing] of [
     ],
     [[12.2, 73, 0.08]],
   ],
-  ['amb_garage_inside', 23, { wind: 0.026, hum: 0.11 }, [], [[12.8, 58, 0.034]]],
+  ['amb_garage_inside', 23, { wind: 0.036 }, [], [[12.8, 58, 0.014]]],
   [
     'amb_road',
     28,

@@ -47,6 +47,9 @@ import eyedropper from '@phosphor-icons/core/assets/regular/eyedropper.svg?raw';
 import speedometer from '@phosphor-icons/core/assets/regular/speedometer.svg?raw';
 import githubLogo from '@phosphor-icons/core/assets/regular/github-logo.svg?raw';
 import restart from '@phosphor-icons/core/assets/regular/arrow-counter-clockwise.svg?raw';
+import retry from '@phosphor-icons/core/assets/regular/arrow-clockwise.svg?raw';
+import tuning from '@phosphor-icons/core/assets/regular/sliders.svg?raw';
+import credits from '@phosphor-icons/core/assets/regular/list-bullets.svg?raw';
 
 const line = (body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
@@ -94,6 +97,9 @@ const ICONS = {
   back: caretLeft,
   github: githubLogo,
   restart,
+  retry,
+  tuning,
+  credits,
   // группы и слоты тюнинга
   wheels: tire,
   tires: tire,

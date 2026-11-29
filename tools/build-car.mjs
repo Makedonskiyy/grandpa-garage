@@ -868,8 +868,10 @@ function layerShadow(m) {
 
 function layerWells(m) {
   const p = new Pix();
+  // Подкрылок заканчивается у низа кузова. Ниже по краям шины виден асфальт.
+  const lowerEdge = Math.ceil(AXY + TIRE_R * 0.6);
   for (const cx of [AXR, AXF])
-    for (let y = 0; y < GROUND; y++)
+    for (let y = 0; y < lowerEdge; y++)
       for (let x = Math.floor(cx - ARCH_R - 2); x <= cx + ARCH_R + 2; x++) {
         const d = dist(x, y, cx);
         if (d < ARCH_R + 1 && !m.body.at(x, y))
@@ -999,7 +1001,12 @@ async function layerSpoiler(kind, part, m) {
     for (let x = 44; x < 100; x++) for (const y of [102, 103]) p.set(x, y, '#000000', 90);
     return p;
   }
-  shadeShape(p, m.wing, 0.86);
+  const trunkMount = new Mask();
+  for (let x = 0; x < W; x++) {
+    if (!m.wing.at(x, 92)) continue;
+    for (let y = 93; y <= 95; y++) trunkMount.put(x, y);
+  }
+  shadeShape(p, m.wing.or(trunkMount), 0.86);
   return p;
 }
 
@@ -1092,7 +1099,7 @@ function polar(fn) {
 /** Шина: резина от обода до протектора; t — вид шины, rim — радиус диска. */
 function tirePix(t, rim, angle) {
   const R = TIRE_R;
-  return polar((rr, a, dx, dy) => {
+  const tire = polar((rr, a, dx, dy) => {
     const r = t.flat && dy > 0 && rr > rim ? Math.hypot((dx * R) / (R + 6), dy) : rr;
     if (r > R || r <= rim - 2.2) return null;
     // Полированная закраина обода — в слое шины, не перекрашивается: граница шины и диска
@@ -1119,6 +1126,20 @@ function tirePix(t, rim, angle) {
     }
     return C.outline; // край у обода
   });
+  if (t.flat) return tire;
+  // Покрытие крайних точек окружности: дуга остаётся ровной на дробном масштабе.
+  const center = FRAME / 2 - 0.5;
+  for (let y = 0; y < FRAME; y++) {
+    for (let x = 0; x < FRAME; x++) {
+      const r = Math.hypot(x - center, y - center);
+      if (Math.abs(r - R) >= 0.7) continue;
+      const i = (y * FRAME + x) * 4;
+      const alpha = Math.round((255 * (R + 0.7 - r)) / 1.4);
+      if (tire.has(x, y)) tire.d[i + 3] = alpha;
+      else if (!t.lugs) tire.set(x, y, C.outline, alpha);
+    }
+  }
+  return tire;
 }
 
 /**

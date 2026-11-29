@@ -7,11 +7,12 @@ import { gameState } from '../gameState.js';
 import { el } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { webButton } from '../ui/components.js';
+import { tidy } from '../ui/RunOverlay.js';
 import { t } from '../systems/strings.js';
 import { drawGarageRoom, placeGarageCar } from './garageBackdrop.js';
 
 // Машина слева на бетонном полу, итог — справа.
-const STAGE = { carX: 196, groundY: config.garage.groundY, scale: 1.1 };
+const STAGE = { carX: 172, groundY: config.garage.groundY, scale: 1 };
 
 /** Провал из-за езды: сборка годится, нужно проехать иначе. */
 const DRIVING = ['driving', 'rough', 'jump', 'short', 'tireBurst', 'impactTire', 'engineImpact'];
@@ -54,7 +55,10 @@ export class ResultScene extends BaseScene {
     }));
 
     // Поражение в заезде: сначала реплика Палыча (20), потом итог.
-    if (!r.ok && r.testId === 'race') await new StoryStage(this).play('raceLose');
+    if (!r.ok && r.testId === 'race') {
+      await new StoryStage(this).play('raceLose');
+      if (!this.scene.isActive()) return;
+    }
 
     const driving = !r.ok && DRIVING.includes(r.reasonKey);
     const retryScene = r.testId === 'race' ? SCENES.RACE : SCENES.TRIAL;
@@ -69,13 +73,13 @@ export class ResultScene extends BaseScene {
       ];
     } else if (driving) {
       actions = [
-        webButton(t('result.retry'), retry, { variant: 'primary', icon: 'restart' }),
-        webButton(t('result.toGarage'), garage, { icon: 'service' }),
+        webButton(t('result.retry'), retry, { variant: 'primary', icon: 'retry' }),
+        webButton(t('result.toGarage'), garage, { icon: 'garage' }),
       ];
     } else {
       actions = [
-        webButton(t('result.rebuild'), garage, { variant: 'primary', icon: 'service' }),
-        webButton(t('result.retry'), retry, { icon: 'restart' }),
+        webButton(t('result.rebuild'), garage, { variant: 'primary', icon: 'tuning' }),
+        webButton(t('result.retry'), retry, { icon: 'retry' }),
       ];
     }
 
@@ -88,7 +92,7 @@ export class ResultScene extends BaseScene {
             el('h1', { class: 'rp-title', text: r.ok ? t('result.success') : t('result.fail') }),
           ]),
         ]),
-        r.reason ? el('p', { class: 'rp-reason', text: r.reason }) : null,
+        r.reason ? el('p', { class: 'rp-reason', text: tidy(r.reason) }) : null,
         r.ok ? null : this.#steps(r, test, driving),
         el('h2', { class: 'rp-section', text: t('result.numbers') }),
         el('div', { class: 'rp-metrics' }, this.#metrics(r, test)),
@@ -147,54 +151,40 @@ export class ResultScene extends BaseScene {
     }
     return el('div', { class: 'rp-steps' }, [
       el('h2', { class: 'rp-section', text: t('result.whatToDo') }),
-      ...steps.map((s, i) =>
+      ...steps.map((s) =>
         el('div', { class: 'rstep' }, [
-          el('div', { class: 'rstep__icon' }, [
-            icon(s.icon),
-            el('b', { class: 'rstep__num', text: String(i + 1) }),
-          ]),
+          el('div', { class: 'rstep__icon', 'aria-hidden': 'true' }, [icon(s.icon)]),
           el('div', { class: 'rstep__body' }, [
-            el('div', { class: 'rstep__title', text: s.title }),
-            s.text ? el('div', { class: 'rstep__text', text: s.text }) : null,
+            el('div', { class: 'rstep__title', text: tidy(s.title) }),
+            s.text ? el('div', { class: 'rstep__text', text: tidy(s.text) }) : null,
           ]),
         ]),
       ),
     ]);
   }
 
-  /** Цифры заезда плитками: полоса для пути и запаса, шкала прочности с порогом. */
+  /** Цифры заезда в общей сетке. */
   #metrics(r, test) {
     const d = r.details;
     const tiles = [];
-    const tile = (label, value, extra, tone = '') =>
+    const tile = (label, value, tone = '') =>
       el('div', { class: `rmetric ${tone}` }, [
         el('div', { class: 'rmetric__label', text: label }),
-        el('div', { class: 'rmetric__value', text: value }),
-        extra,
-      ]);
-    const bar = (part, tone) =>
-      el('div', { class: `rbar ${tone}` }, [
-        el('span', { style: { width: `${Math.max(2, Math.min(100, part * 100))}%` } }),
+        el('div', { class: 'rmetric__value', text: tidy(value) }),
       ]);
     const sec = t('garage.units.sec');
     if (r.testId === 'race' && d) {
-      const max = Math.max(d.time, d.rivalTime);
       tiles.push(
-        tile(
-          t('result.time'),
-          `${formatSeconds(d.time)} ${sec}`,
-          bar(d.time / max, r.ok ? 'is-ok' : 'is-bad'),
-        ),
-        tile(t('result.rival'), `${formatSeconds(d.rivalTime)} ${sec}`, bar(d.rivalTime / max, '')),
-        tile(t('result.diffLabel'), d.diffText, null, r.ok ? 'is-ok' : 'is-bad'),
-        tile(t('result.topSpeed'), `${Math.round(d.topSpeedKmh)} ${t('race.kmh')}`, null),
+        tile(t('result.time'), `${formatSeconds(d.time)} ${sec}`),
+        tile(t('result.rival'), `${formatSeconds(d.rivalTime)} ${sec}`),
+        tile(t('result.diffLabel'), d.diffText, r.ok ? 'is-ok' : 'is-bad'),
+        tile(t('result.topSpeed'), `${Math.round(d.topSpeedKmh)} ${t('race.kmh')}`),
       );
       if (d.spin > 0.3)
         tiles.push(
           tile(
             t('result.spin'),
             t('result.secValue', { v: d.spin.toFixed(1).replace('.', ',') }),
-            null,
             d.spin > 1 ? 'is-bad' : '',
           ),
         );
@@ -203,48 +193,27 @@ export class ResultScene extends BaseScene {
           tile(
             t('result.limiter'),
             t('result.secValue', { v: d.limiter.toFixed(1).replace('.', ',') }),
-            null,
             d.limiter > 0.8 ? 'is-bad' : '',
           ),
         );
     } else if (d) {
-      const done = d.distance >= d.length;
       tiles.push(
         tile(
           t('result.distance'),
           t('result.distanceValue', { have: Math.round(d.distance), total: d.length }),
-          bar(d.distance / d.length, done ? 'is-ok' : 'is-bad'),
         ),
       );
       const left = Math.max(0, 1 - d.damage / d.capacity);
       tiles.push(
-        tile(
-          t('result.bodyLeft'),
-          `${Math.round(left * 100)}%`,
-          bar(left, left > 0.35 ? 'is-ok' : 'is-bad'),
-        ),
-        tile(t('result.topSpeed'), `${Math.round(d.topSpeedKmh)} ${t('race.kmh')}`, null),
+        tile(t('result.bodyLeft'), `${Math.round(left * 100)}%`, left > 0.35 ? '' : 'is-bad'),
+        tile(t('result.topSpeed'), `${Math.round(d.topSpeedKmh)} ${t('race.kmh')}`),
       );
     }
-    // Прочность: 10 делений, закрашены «есть», отметка — сколько нужно.
     const have = r.stats.durability;
     const min = test.minDurability;
     const ok = have >= min;
     tiles.push(
-      tile(
-        t('result.durability'),
-        t('result.durabilityValue', { have, min }),
-        el(
-          'div',
-          { class: 'rseg' },
-          Array.from({ length: 10 }, (_, i) =>
-            el('span', {
-              class: `${i < have ? (ok ? 'is-ok' : 'is-bad') : ''}${i === min - 1 ? ' is-need' : ''}`,
-            }),
-          ),
-        ),
-        ok ? '' : 'is-bad',
-      ),
+      tile(t('result.durability'), t('result.durabilityValue', { have, min }), ok ? '' : 'is-bad'),
     );
     return tiles;
   }

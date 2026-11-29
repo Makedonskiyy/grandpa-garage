@@ -15,7 +15,7 @@ export function showRunOverlay(ui, o) {
   const primary = el(
     'button',
     { class: 'run-over__btn run-over__btn--primary', type: 'button', onclick: o.primary.onClick },
-    [icon(o.primaryIcon ?? (o.ok ? 'play' : 'restart')), el('span', { text: o.primary.label })],
+    [icon(o.primaryIcon ?? (o.ok ? 'play' : 'retry')), el('span', { text: o.primary.label })],
   );
   const details = o.details
     ? el(

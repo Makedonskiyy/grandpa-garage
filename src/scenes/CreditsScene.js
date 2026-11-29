@@ -68,12 +68,16 @@ export class CreditsScene extends BaseScene {
     this.clearRoll();
     const title = el('h1', { text: credits.end });
     const message = el('p', { class: 'credits-choice__message', role: 'status' });
-    const quit = webButton(t('ending.exit'), () => {
-      audio.stopMusic();
-      audio.playAmbience(null);
-      window.close();
-      message.textContent = t('ending.closeTab');
-    });
+    const quit = webButton(
+      t('ending.exit'),
+      () => {
+        audio.stopMusic();
+        audio.playAmbience(null);
+        window.close();
+        message.textContent = t('ending.closeTab');
+      },
+      { variant: 'dark' },
+    );
     this.ui.append(
       el('section', { class: 'ui-abs credits-choice' }, [
         title,
@@ -84,7 +88,7 @@ export class CreditsScene extends BaseScene {
               resetGame();
               this.goTo(SCENES.INTRO);
             },
-            { variant: 'primary', icon: 'restart' },
+            { variant: 'primary' },
           ),
           webButton(t('ending.menu'), () => this.goTo(SCENES.MENU)),
           quit,

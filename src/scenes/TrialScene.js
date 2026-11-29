@@ -205,12 +205,15 @@ export class TrialScene extends BaseScene {
   /** Параллакс в 3 слоя по теме карты (scenes/scenery.js), поднят на SHIFT. */
   #createParallax() {
     const { width, height } = WORLD;
-    this.layers = backdrop(this, this.theme).map(({ key, k }) => ({
+    const layers = this.textures.exists('bg_mud_garages')
+      ? [{ key: 'bg_mud_garages', k: 1 }]
+      : backdrop(this, this.theme);
+    this.layers = layers.map(({ key, k }) => ({
       sprite: this.add.tileSprite(0, SHIFT, width, height, key).setOrigin(0),
       k,
     }));
     // Под поднятой дорогой — то же покрытие до края экрана.
-    const under = this.theme === 'mud' ? 0x4a3827 : 0x3d3f44;
+    const under = this.theme === 'mud' ? 0x453e33 : 0x3d3f44;
     this.add.rectangle(0, height + SHIFT, width, -SHIFT, under).setOrigin(0);
   }
 
@@ -236,19 +239,18 @@ export class TrialScene extends BaseScene {
       const x0 = ox + s.from * PPM;
       const w = (s.to - s.from) * PPM;
       if (s.type === 'ruts') {
-        g.fillStyle(0x3e2f20).fillRect(x0, 266, w, 94);
-        for (let x = x0; x < x0 + w; x += 14) {
-          const h = 3 + Math.floor(r() * 4);
-          g.fillStyle(0x6e5538).fillRect(x, 280 - h, 8, h);
-          g.fillStyle(0x2b2016).fillRect(x + 8, 280, 6, 4);
-          g.fillStyle(0x6e5538).fillRect(x + 4, 298 - h, 9, h);
-          g.fillStyle(0x2b2016).fillRect(x, 298, 5, 3);
+        for (let x = x0; x < x0 + w - 16; x += 18 + Math.floor(r() * 15)) {
+          for (const y of [283, 307]) {
+            const row = y + (r() - 0.5) * 4;
+            g.fillStyle(0x412e22, 0.67).fillRect(x, row, 12 + r() * 6, 2 + r() * 2);
+            g.fillStyle(0x826e59, 0.64).fillRect(x + 3, row - 2, 12, 2);
+          }
         }
       } else if (s.type === 'deep') {
-        g.fillStyle(0x2c2117).fillRect(x0, 265, w, 95);
-        g.fillStyle(0x3a2c1e).fillRect(x0, 265, w, 3);
-        for (let x = x0 + 6; x < x0 + w - 20; x += 26 + Math.floor(r() * 30)) {
-          g.fillStyle(0x6d6a66, 0.5).fillRect(x, 272 + Math.floor(r() * 30), 10 + r() * 14, 1);
+        for (let x = x0 + 26; x < x0 + w - 30; x += 42 + Math.floor(r() * 34)) {
+          const y = 280 + Math.floor(r() * 33);
+          g.fillStyle(0x382b24, 0.65).fillEllipse(x, y, 48 + r() * 12, 14);
+          g.fillStyle(0x837f76, 0.55).fillRect(x - 10, y - 2, 21 + r() * 12, 1);
         }
       } else if (s.type === 'asphalt' && this.theme === 'free' && !this.world) {
         // Кусок трассы: асфальт с осевой и обочиной из щебня.
@@ -272,7 +274,10 @@ export class TrialScene extends BaseScene {
         else this.#sign(box, x0 - 2 * PPM, t(`trial.signs.${s.type}`), s.type);
       }
     }
-    const props = this.world ? [] : roadsideProps(this.theme, this.test.track.length);
+    const props =
+      this.world || this.textures.exists('bg_mud_garages')
+        ? []
+        : roadsideProps(this.theme, this.test.track.length);
     for (const [m, name, y] of props) {
       box.add(this.add.image(ox + m * PPM, y, prop(this, name)).setOrigin(0, 1));
     }

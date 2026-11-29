@@ -73,12 +73,13 @@
     "playerLaneY": 256,
     "rivalLaneY": 190,
     "carScale": 0.78,
+    "rivalDepthScale": 0.82,
     "playerFront": 134,
     "finishHoldMs": 1500
   },
   "garage": {
     "carX": 320,
-    "groundY": 280,
-    "carScale": 1.3
+    "groundY": 272,
+    "carScale": 1.32
   }
 }

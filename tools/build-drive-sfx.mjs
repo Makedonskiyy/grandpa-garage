@@ -1,4 +1,4 @@
-/** Синтез коротких звуков машины. Запуск: node tools/build-drive-sfx.mjs (нужен FFmpeg). */
+/** Синтез коротких звуков машины и кнопок. Запуск: node tools/build-drive-sfx.mjs (нужен FFmpeg). */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -24,10 +24,19 @@ const crash = (t, noise) =>
   0.09 * pulse(t, 0.23, 123, 21) +
   noise * (0.55 * Math.exp(-t * 18) + 0.12 * Math.exp(-t * 5));
 
-const click = (hz) => (t, noise) =>
-  0.24 * pulse(t, 0, hz, 120) +
-  0.08 * pulse(t, 0.012, hz * 1.7, 160) +
-  0.22 * noise * Math.exp(-t * 155);
+const click = (hz, travel, weight) => (t, noise) => {
+  const rebound = t - travel;
+  // Удар толкателя в корпус и более лёгкий щелчок пружины.
+  const impact =
+    0.24 * pulse(t, 0, hz, 148) +
+    0.13 * pulse(t, 0, hz * 2.23, 300) +
+    0.52 * noise * Math.exp(-t * 290);
+  const spring =
+    rebound < 0
+      ? 0
+      : 0.08 * pulse(t, travel, hz * 1.37, 236) + noise * 0.22 * Math.exp(-rebound * 460);
+  return (impact + spring) * weight;
+};
 const install = (t, noise) =>
   0.12 * pulse(t, 0, 161, 44) +
   0.32 * pulse(t, 0.049, 112, 30) +
@@ -44,9 +53,14 @@ for (const [group, name, duration, render] of [
   ['car', 'car_start', 0.63, motorStart],
   ['car', 'car_bump', 0.25, pothole],
   ['car', 'car_break', 1.05, crash],
-  ['ui', 'ui_click', 0.075, click(285)],
-  ['ui', 'ui_click_2', 0.075, click(310)],
-  ['ui', 'ui_click_3', 0.075, click(340)],
+  ['ui', 'ui_click', 0.075, click(355, 0.018, 0.85)],
+  ['ui', 'ui_click_2', 0.075, click(390, 0.015, 0.83)],
+  ['ui', 'ui_click_3', 0.075, click(430, 0.02, 0.8)],
+  ['ui', 'ui_confirm', 0.09, click(245, 0.029, 1.14)],
+  ['ui', 'ui_back', 0.075, click(290, 0.022, 0.85)],
+  ['ui', 'ui_tab', 0.065, click(495, 0.013, 0.75)],
+  ['ui', 'ui_error', 0.09, click(155, 0.025, 1.07)],
+  ['controls', 'paddle_click', 0.075, click(255, 0.013, 0.92)],
   ['garage', 'tune_install', 0.27, install],
   ['garage', 'tune_remove', 0.29, remove],
   ['garage', 'tune_wheel', 0.36, wheel],

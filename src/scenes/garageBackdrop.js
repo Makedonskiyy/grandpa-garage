@@ -10,12 +10,17 @@ import { gameState } from '../gameState.js';
 const LIGHT = 0xfff1d0; // холодно-тёплый свет люминесцентной лампы
 
 /** Фон гаража, приглушение к краям и мягкий свет на полу. */
-export function drawGarageRoom(scene, { lampX, groundY }) {
+export function drawGarageRoom(scene, { lampX, groundY, ceilingShade = 0 }) {
   const { width, height } = WORLD;
   scene.add.image(0, 0, 'bg_garage').setOrigin(0).setDisplaySize(width, height);
 
   const shade = scene.add.graphics();
   shade.fillStyle(0x17110e, 0.12).fillRect(0, 0, width, height);
+  if (ceilingShade) {
+    const dark = 0x120e0b;
+    shade.fillGradientStyle(dark, dark, dark, dark, ceilingShade, ceilingShade, 0, 0);
+    shade.fillRect(0, 0, width, 136);
+  }
   const edge = 150;
   shade.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.6, 0, 0.6, 0);
   shade.fillRect(0, 0, edge, height);

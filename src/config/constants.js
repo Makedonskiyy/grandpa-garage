@@ -23,10 +23,9 @@ export const SCENES = Object.freeze({
 /** Порядок заездов. */
 export const TEST_IDS = Object.freeze(['trial', 'race']);
 
-/** Ключи музыкальных дорожек (файлы появятся в public/assets/audio/music). */
+/** Ключи музыкальных дорожек из src/assets/audio/music. */
 export const MUSIC = Object.freeze({
   MENU: 'music_menu',
-  INTRO: 'music_intro',
   GARAGE: 'music_garage',
   DRIVE: 'music_drive',
   ENDING: 'music_ending',
@@ -57,7 +56,6 @@ export const SFX = Object.freeze({
   REPAIR: 'svc_repair',
   WASH: 'svc_wash',
   CAR_START: 'car_start',
-  ENGINE: 'car_engine_loop',
   SHIFT: 'car_shift',
   BACKFIRE: 'car_backfire',
   LIMITER: 'car_limiter',

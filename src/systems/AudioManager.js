@@ -128,21 +128,7 @@ class AudioManager {
   startEngine(build, run) {
     this.playSfx(SFX.CAR_START);
     const sound = this.game?.sound;
-    if (!sound?.context || !sound.destination) {
-      const loop = this.loopSfx(SFX.ENGINE);
-      if (!loop) return null;
-      const update = (state, input = {}) => {
-        loop.setRate(Math.min(2.2, Math.max(0.45, state.rpm / 3000)));
-        loop.setVolume(
-          effectiveVolume('sfx') * BASE[SFX.ENGINE] * (0.38 + 0.62 * (input.gas ?? 0)),
-        );
-      };
-      update(run);
-      return {
-        update,
-        stop: () => loop.destroy(),
-      };
-    }
+    if (!sound?.context || !sound.destination) return null;
     const output = sound.context.createGain();
     const applyLevel = () => {
       output.gain.value = effectiveVolume('sfx');
@@ -162,17 +148,6 @@ class AudioManager {
         output.disconnect();
       },
     };
-  }
-
-  /** Зацикленный звук (мотор), громкость и высоту тона меняет вызывающий. */
-  loopSfx(key) {
-    if (!this.game || !this.#has(key)) return null;
-    const s = this.game.sound.add(key, {
-      loop: true,
-      volume: effectiveVolume('sfx') * (BASE[key] ?? 1),
-    });
-    s.play();
-    return s;
   }
 
   /** Общая громкость звуков 0–1 (настройки), для петель, которые сцена ведёт сама. */

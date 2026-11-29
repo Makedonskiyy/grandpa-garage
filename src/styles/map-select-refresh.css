@@ -6,7 +6,7 @@
   align-content: start;
   gap: 32px;
   padding: 48px clamp(36px, 5%, 120px);
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   background: var(--ui-d0);
   color: var(--ui-text);
@@ -30,13 +30,16 @@
 }
 
 .map-picker .wbtn {
-  flex: none;
-  height: 64px;
+  flex: 0 1 auto;
+  min-height: 64px;
+  max-width: 100%;
+  height: auto;
   padding-inline: 24px;
   gap: 12px;
   border-radius: 12px;
   box-shadow: none;
   font-size: 24px;
+  white-space: normal;
 }
 
 .map-picker .wbtn .icon {
@@ -138,6 +141,7 @@
 .map-picker__details h2,
 .map-picker__details p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .map-picker__details h2 {

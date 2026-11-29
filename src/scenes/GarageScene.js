@@ -114,7 +114,6 @@ export class GarageScene extends BaseScene {
 
   create() {
     this.enter();
-    audio.playMusic(MUSIC.GARAGE);
     this.ambience = AMB.GARAGE;
     audio.playAmbience(this.ambience);
 
@@ -126,7 +125,7 @@ export class GarageScene extends BaseScene {
     this.hintVoiced = false;
     this.cache = new Map();
 
-    drawGarageRoom(this, { lampX: cfg.carX, groundY: cfg.groundY });
+    drawGarageRoom(this, { lampX: cfg.carX, groundY: cfg.groundY, ceilingShade: 0.42 });
     ({ car: this.car } = placeGarageCar(this, {
       x: cfg.carX,
       groundY: cfg.groundY,
@@ -162,6 +161,7 @@ export class GarageScene extends BaseScene {
       this.ui.style.visibility = '';
       gameState.flags.garageIntroSeen = true;
     }
+    audio.playMusic(MUSIC.GARAGE);
     if (gameState.flags.garageGuideSeen || gameState.passed.trial) return;
     openGarageGuide();
     gameState.flags.garageGuideSeen = true;

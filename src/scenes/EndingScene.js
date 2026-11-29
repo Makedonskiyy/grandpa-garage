@@ -10,7 +10,7 @@ import { el } from '../ui/dom.js';
 import { webButton } from '../ui/components.js';
 import { t } from '../systems/strings.js';
 
-// Победившая машина в центре, итоги внизу.
+// Победившая машина между заголовком и действиями.
 const STAGE = { carX: 320, groundY: config.garage.groundY, scale: 1.3 };
 
 /** Победившая машина, итог заезда и переход к титрам. */
@@ -21,7 +21,6 @@ export class EndingScene extends BaseScene {
 
   async create() {
     this.enter();
-    audio.playMusic(MUSIC.ENDING);
     this.ambience = AMB.DAWN;
     audio.playAmbience(this.ambience);
     drawGarageRoom(this, { lampX: STAGE.carX, groundY: STAGE.groundY });
@@ -33,6 +32,7 @@ export class EndingScene extends BaseScene {
 
     await new StoryStage(this).play('ending');
     if (!this.scene.isActive()) return;
+    audio.playMusic(MUSIC.ENDING);
 
     const win = gameState.winningResult;
     const parts = partsData.slots.map((s) => getPart(gameState.build[s.id])?.name).filter(Boolean);
@@ -43,9 +43,9 @@ export class EndingScene extends BaseScene {
       ]);
 
     this.ui.append(
-      el('section', { class: 'ui-abs surface ending-panel' }, [
+      el('header', { class: 'ui-abs ending-panel__header' }, [
+        el('h1', { class: 'ending-panel__title', text: t('ending.title') }),
         el('div', { class: 'ending-panel__summary' }, [
-          el('h1', { class: 'ending-panel__title', text: t('ending.title') }),
           stat(
             t('ending.timeLabel'),
             win?.details?.time
@@ -54,12 +54,14 @@ export class EndingScene extends BaseScene {
           ),
           stat(t('ending.attemptsLabel'), t('ending.attemptsValue', gameState.attempts)),
         ]),
+      ]),
+      el('section', { class: 'ui-abs surface ending-panel' }, [
         el('div', { class: 'ending-panel__actions' }, [
           webButton(t('ending.credits'), () => this.goTo(SCENES.CREDITS), {
             variant: 'primary',
-            icon: 'play',
+            icon: 'credits',
           }),
-          webButton(t('ending.toGarage'), () => this.goTo(SCENES.GARAGE), { icon: 'service' }),
+          webButton(t('ending.toGarage'), () => this.goTo(SCENES.GARAGE), { icon: 'garage' }),
         ]),
         el('details', { class: 'ending-panel__build' }, [
           el('summary', { text: t('ending.partsLabel') }),

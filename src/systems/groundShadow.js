@@ -18,6 +18,6 @@ export function groundShadow(scene, width, axles) {
   return scene.add.container(0, 0, [
     shadow(0, 0, width * 1.12, 33, 0.65),
     shadow(0, -1, width * 0.95, 15, 0.66),
-    ...axles.map((x) => shadow(x, 1, 47, 12, 0.95)),
+    ...axles.map((x) => shadow(x, 1, 26, 9, 0.72)),
   ]);
 }

@@ -30,7 +30,6 @@ const MAX_SEC = 30; // дальше ждать нет смысла — Палы�
 const CAR_M = 4.6;
 /** Точек мира на метр пути при масштабе машины игрока. */
 const PPM = (car.size.width * cfg.carScale) / CAR_M;
-const UI_K = 3; // слой интерфейса 1920×1080 = мир 640×360 × 3
 const FONT = '"Onest Variable", Onest, system-ui, sans-serif';
 
 /**
@@ -48,7 +47,6 @@ export class RaceScene extends BaseScene {
   async create(data = {}) {
     this.enter({ steadyCamera: true });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, stopVoice);
-    audio.playMusic(MUSIC.DRIVE);
     this.ambience = AMB.NIGHT;
     audio.playAmbience(this.ambience);
 
@@ -70,12 +68,13 @@ export class RaceScene extends BaseScene {
 
     this.world = new CityWorld(this, { seed: gameState.flags.worldSeed ?? 1, ppm: PPM });
     this.marks = this.#drawMarks(); // старт и финиш: полоса и арка над дорогой
+    const rivalScale = cfg.carScale * cfg.rivalDepthScale;
     this.rival = buildRivalCar(this, {
       x: 0,
       y: cfg.rivalLaneY,
-      scale: cfg.carScale,
+      scale: rivalScale,
     });
-    this.rival.plateOffset = 100 * cfg.carScale;
+    this.rival.plateOffset = 100 * rivalScale;
     this.player = buildCar(this, gameState.build, gameState.cosmetics, {
       x: cfg.playerX,
       y: cfg.playerLaneY,
@@ -84,13 +83,11 @@ export class RaceScene extends BaseScene {
       dirty: gameState.car.dirty && 'dust',
     });
     this.player.front = cfg.playerFront * cfg.carScale;
-    this.player.plateOffset = 92 * cfg.carScale;
     this.frontX = cfg.playerX + this.player.front; // передний бампер игрока на экране
     this.marks.back.x = this.frontX;
     this.marks.front.x = this.frontX;
     // Ближняя стойка и перекладина арки — поверх машин.
     this.children.bringToTop(this.marks.front);
-    this.#nameplate(this.rival, t('race.rival'));
     this.#placeRival();
     this.fx = new TireFx(this, this.player); // дым из-под шин и след на асфальте
 
@@ -111,6 +108,7 @@ export class RaceScene extends BaseScene {
       // Пока шла сценка, игрок мог уйти из сцены.
       if (!this.scene.isActive() || this._leaving) return;
     }
+    audio.playMusic(MUSIC.DRIVE);
     this.hud.setVisible(true);
     this.light.setVisible(true);
     this.$clock.style.visibility = '';
@@ -141,24 +139,13 @@ export class RaceScene extends BaseScene {
   #buildHud() {
     this.$time = el('div', { class: 'race-clock__value', text: '0,00' });
     this.$gap = el('div', { class: 'race-gap' });
-    this.$progress = el('progress', {
-      class: 'race-progress',
-      max: this.total,
-      value: 0,
-      'aria-label': t('race.progress'),
-    });
     this.$clock = el('div', { class: 'ui-abs race-clock' }, [
       el('div', { class: 'race-clock__label', text: t('race.timer') }),
       this.$time,
       this.$gap,
-      this.$progress,
     ]);
-    // Метка Палыча у края экрана, когда он ушёл из кадра.
-    this.$edgeText = el('span');
-    this.$edge = el('div', { class: 'ui-abs rival-edge', hidden: true }, [this.$edgeText]);
     this.ui.append(
       this.$clock,
-      this.$edge,
       garageExit(() => {
         this.light.stop();
         this.hud.setEnabled(false);
@@ -239,25 +226,10 @@ export class RaceScene extends BaseScene {
     return { back, front };
   }
 
-  #nameplate(carObj, name) {
-    carObj.nameplate = this.add
-      .text(carObj.x, carObj.y - carObj.plateOffset, name, {
-        fontFamily: FONT,
-        fontSize: '8px',
-        fontStyle: '600',
-        color: '#efe9de',
-        backgroundColor: 'rgba(22, 21, 19, 0.85)',
-        padding: { x: 4, y: 2 },
-      })
-      .setOrigin(0.5)
-      .setResolution(getRenderZoom());
-  }
-
   /** Палыч на своей полосе — по его пройденным метрам относительно игрока. */
   #placeRival() {
     const x = this.#x(this.rivalDist) - this.rival.front;
     this.rival.x = x;
-    this.rival.nameplate.setPosition(x, this.rival.y - this.rival.plateOffset);
     this.bubble?.setPosition(x, this.rival.y - this.rival.plateOffset - 10);
   }
 
@@ -348,13 +320,12 @@ export class RaceScene extends BaseScene {
     this.hud.render();
     this.sounds.update(run, input, 'asphalt');
     this.$time.textContent = formatSeconds(run.t);
-    this.$progress.value = Math.min(this.total, run.x);
     this.engine?.update(run, input);
 
     if (run.done || run.t >= MAX_SEC) this.#finish();
   }
 
-  /** Разрыв под секундомером, метка Палыча у края экрана, реплики по ходу. */
+  /** Разрыв и реплики по ходу заезда. */
   #gap() {
     const d = Math.min(this.total, this.rivalDist) - Math.min(this.total, this.run.x);
     const m = Math.abs(d);
@@ -368,16 +339,6 @@ export class RaceScene extends BaseScene {
     } else {
       this.$gap.textContent = t('race.gapYou', { m: meters });
       this.$gap.dataset.tone = 'good';
-    }
-    // Палыч за кадром — метка у края на высоте его полосы.
-    const rx = this.rival.x;
-    const off = rx - this.rival.rear > 640 ? 'right' : rx + this.rival.front < 0 ? 'left' : null;
-    this.$edge.hidden = !off;
-    if (off) {
-      this.$edge.dataset.side = off;
-      this.$edge.style.top = `${(this.rival.y - 46) * UI_K}px`;
-      this.$edgeText.textContent =
-        off === 'right' ? `${t('race.rival')} +${meters} м ▶` : `◀ ${t('race.rival')} −${meters} м`;
     }
     if (this.run.x > 30) {
       if (d > 8) this.#taunt('ahead');
@@ -405,7 +366,6 @@ export class RaceScene extends BaseScene {
     if (run.slip > 0.5) return this.hud.say('spin', 'warn');
     if (!run.auto && run.limiter && run.drive > 0)
       return this.hud.say(run.gear >= run.stats.ratios.length ? 'limiterTop' : 'limiter', 'warn');
-    if (!run.auto && this.hud.inZone) return this.hud.say('shift');
     this.hud.quiet();
   }
 
@@ -441,7 +401,6 @@ export class RaceScene extends BaseScene {
       if (this._leaving) return;
       this.hud.setVisible(false);
       this.light.setVisible(false);
-      this.$edge.hidden = true;
       this.$clock.classList.add('is-hidden');
       const ok = this.result.ok;
       const close = showRunOverlay(this.ui, {
