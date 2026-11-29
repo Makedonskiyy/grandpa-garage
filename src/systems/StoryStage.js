@@ -222,6 +222,7 @@ export class StoryStage {
   /** Немедленно закрывает историю (кнопка «Пропустить»). */
   finish(callResolve = true) {
     stopVoice();
+    if (this.line?.sfx) audio.stopSfx(this.line.sfx);
     this.voice = null;
     this.$next = null;
     this.#stopTyping();
@@ -256,6 +257,7 @@ export class StoryStage {
 
   #show(id) {
     stopVoice();
+    if (this.line?.sfx) audio.stopSfx(this.line.sfx);
     const line = byId.get(id);
     if (!line) throw new Error(`Нет реплики ${id}`);
     this.line = line;
@@ -403,6 +405,7 @@ export class StoryStage {
         : el('button', {
             type: 'button',
             class: 'story__next',
+            'data-click-sfx': '',
             onpointerdown: (e) => e.stopPropagation(),
             onclick: () => this.advance(),
           });
@@ -634,14 +637,18 @@ export class StoryStage {
       this.#completeTyping();
       return;
     }
+    let lastTick = -Infinity;
     this.timer = this.scene.time.addEvent({
       delay,
       loop: true,
       callback: () => {
         this.shown += 1;
         this.$text.textContent = this.line.text.slice(0, this.shown);
-        if (!this.note && this.shown % cfg.clickEveryChars === 0)
-          audio.playSfx(SFX.TYPE, { volume: 0.5 });
+        const now = this.scene.time.now;
+        if (!this.note && this.shown % cfg.clickEveryChars === 0 && now - lastTick >= 120) {
+          audio.playSfx(SFX.TYPE, { volume: 0.5, rate: 1.5 });
+          lastTick = now;
+        }
         if (this.shown >= this.line.text.length) this.#completeTyping();
       },
     });

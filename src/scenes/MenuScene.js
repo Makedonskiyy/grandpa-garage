@@ -1,5 +1,5 @@
 import { BaseScene } from './BaseScene.js';
-import { SCENES, MUSIC, VERSION, AMB, WORLD } from '../config/constants.js';
+import { SCENES, MUSIC, SFX, VERSION, AMB, WORLD } from '../config/constants.js';
 
 const REPO_URL = 'https://github.com/Makedonskiyy/grandpa-garage';
 import { el } from '../ui/dom.js';
@@ -45,11 +45,13 @@ export class MenuScene extends BaseScene {
                 variant: 'primary',
                 icon: 'play',
                 className: 'menu-btn menu-btn--main',
+                clickSfx: SFX.CONFIRM,
               }),
               webButton(t('menu.newGame'), () => this.#play(), {
                 variant: 'dark',
                 icon: 'restart',
                 className: 'menu-btn',
+                clickSfx: SFX.CONFIRM,
               }),
             ]
           : [
@@ -57,6 +59,7 @@ export class MenuScene extends BaseScene {
                 variant: 'primary',
                 icon: 'play',
                 className: 'menu-btn menu-btn--main',
+                clickSfx: SFX.CONFIRM,
               }),
             ]),
         webButton(t('menu.howTo'), () => openHowTo(), {

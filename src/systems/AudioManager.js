@@ -11,6 +11,9 @@ import catalog from '../../data/sounds.json';
 
 /** Громкость каждого звука из каталога (data/sounds.json). */
 const BASE = Object.fromEntries(catalog.sounds.map((x) => [x.key, x.volume ?? 1]));
+const MUSIC_LOOPS = Object.fromEntries(
+  catalog.sounds.filter((x) => x.group === 'music').map((x) => [x.key, x.loop]),
+);
 const BUTTON_CLICKS = [SFX.CLICK, 'ui_click_2', 'ui_click_3'];
 
 /**
@@ -48,6 +51,11 @@ class AudioManager {
     const click = (event) => {
       const button = event.target.closest?.('button, [role="button"]');
       if (button && !button.matches(':disabled, [aria-disabled="true"], .pedal, .shift, .gcard')) {
+        const cue = button.dataset.clickSfx;
+        if (cue !== undefined) {
+          if (cue) this.playSfx(cue);
+          return;
+        }
         const offset = 1 + Math.floor(Math.random() * (BUTTON_CLICKS.length - 1));
         this.lastClick = (this.lastClick + offset) % BUTTON_CLICKS.length;
         this.playSfx(BUTTON_CLICKS[this.lastClick]);
@@ -75,7 +83,7 @@ class AudioManager {
     this.music = null;
     if (old) this.#fade(old, 0, () => old.destroy());
     if (!this.#has(key)) return;
-    this.music = this.game.sound.add(key, { loop: true, volume: 0 });
+    this.music = this.game.sound.add(key, { loop: MUSIC_LOOPS[key] ?? true, volume: 0 });
     this.music.setVolume(0);
     this.music.play();
     this.#fade(this.music, effectiveVolume('music') * (BASE[key] ?? 1));
@@ -113,10 +121,28 @@ class AudioManager {
     return true;
   }
 
+  stopSfx(key) {
+    this.game?.sound.stopByKey(key);
+  }
+
   startEngine(build, run) {
     this.playSfx(SFX.CAR_START);
     const sound = this.game?.sound;
-    if (!sound?.context || !sound.destination) return null;
+    if (!sound?.context || !sound.destination) {
+      const loop = this.loopSfx(SFX.ENGINE);
+      if (!loop) return null;
+      const update = (state, input = {}) => {
+        loop.setRate(Math.min(2.2, Math.max(0.45, state.rpm / 3000)));
+        loop.setVolume(
+          effectiveVolume('sfx') * BASE[SFX.ENGINE] * (0.38 + 0.62 * (input.gas ?? 0)),
+        );
+      };
+      update(run);
+      return {
+        update,
+        stop: () => loop.destroy(),
+      };
+    }
     const output = sound.context.createGain();
     const applyLevel = () => {
       output.gain.value = effectiveVolume('sfx');
