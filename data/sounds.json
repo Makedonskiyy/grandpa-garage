@@ -20,14 +20,6 @@
       "what": "Фоновая музыка главного меню"
     },
     {
-      "key": "music_garage",
-      "group": "music",
-      "duration": "68",
-      "loop": true,
-      "volume": 0.3,
-      "what": "Гараж, тюнинг: спокойный ритм, «работаем руками», лоу-фай"
-    },
-    {
       "key": "music_drive",
       "group": "music",
       "duration": "60–120",

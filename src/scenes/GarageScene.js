@@ -3,7 +3,7 @@ import partsData from '../../data/parts.json';
 import cosmetics from '../../data/cosmetics.json';
 import config from '../../data/config.json';
 import { BaseScene } from './BaseScene.js';
-import { SCENES, MUSIC, SFX, AMB, TEST_IDS } from '../config/constants.js';
+import { SCENES, SFX, AMB, TEST_IDS } from '../config/constants.js';
 import { drawGarageRoom, placeGarageCar } from './garageBackdrop.js';
 import { StoryStage } from '../systems/StoryStage.js';
 import { audio } from '../systems/AudioManager.js';
@@ -114,6 +114,7 @@ export class GarageScene extends BaseScene {
 
   create() {
     this.enter();
+    audio.stopMusic();
     this.ambience = AMB.GARAGE;
     audio.playAmbience(this.ambience);
 
@@ -161,7 +162,6 @@ export class GarageScene extends BaseScene {
       this.ui.style.visibility = '';
       gameState.flags.garageIntroSeen = true;
     }
-    audio.playMusic(MUSIC.GARAGE);
     if (gameState.flags.garageGuideSeen || gameState.passed.trial) return;
     openGarageGuide();
     gameState.flags.garageGuideSeen = true;
@@ -632,9 +632,6 @@ export class GarageScene extends BaseScene {
           el('span', { class: 'gcard__short', text: short }),
           el('span', { class: 'gcard__delta' }, selected ? [] : this.#deltas(nextBuild)),
         ]),
-        selected
-          ? el('span', { class: 'gcard__tag' }, [icon('check'), t('garage.installed')])
-          : null,
       ],
     );
     return card;

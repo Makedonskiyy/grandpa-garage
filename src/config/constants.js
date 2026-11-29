@@ -26,7 +26,6 @@ export const TEST_IDS = Object.freeze(['trial', 'race']);
 /** Ключи музыкальных дорожек из src/assets/audio/music. */
 export const MUSIC = Object.freeze({
   MENU: 'music_menu',
-  GARAGE: 'music_garage',
   DRIVE: 'music_drive',
   ENDING: 'music_ending',
 });
