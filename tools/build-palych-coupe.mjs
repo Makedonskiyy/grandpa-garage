@@ -49,9 +49,9 @@ function section(rows, x) {
 const stations = [
   [3, 560, 568, 687, 320],
   [42, 745, 635, 760, 254],
-  [145, 835, 737, 851, 219],
+  [145, 835, 793, 915, 219],
   [360, 872, 790, 900, 204],
-  [680, 893, 806, 933, 174],
+  [680, 893, 852, 955, 174],
   [1015, 905, 825, 944, 150],
   [1370, 887, 813, 939, 145],
   [1700, 860, 794, 925, 135],
@@ -119,10 +119,10 @@ face(bodySection(3).reverse());
 face(bodySection(4513));
 
 const canopy = [
-  [530, 650, 927],
-  [770, 671, 982],
-  [1050, 676, 1076],
-  [1310, 662, 1168],
+  [530, 650, 983],
+  [770, 671, 1045],
+  [1050, 676, 1125],
+  [1310, 662, 1190],
   [1530, 645, 1235],
   [1750, 626, 1268],
   [1900, 621, 1275],
@@ -138,7 +138,7 @@ function roof(x, side, t) {
   return [x, side * (w * (1 - t) + w * 0.78 * t), top - 13 + (h - top + 13) * t - 22 * t];
 }
 const cabinXs = [
-  ...new Set([...canopy.map((v) => v[0]), 1150, 1190, 1650, 1690, 2170, 2210, 2860]),
+  ...new Set([...canopy.map((v) => v[0]), 1150, 1190, 1580, 1610, 2170, 2210, 2860]),
 ].sort((a, b) => a - b);
 for (const side of [-1, 1]) {
   for (let i = 1; i < cabinXs.length; i++) {
@@ -146,7 +146,7 @@ for (const side of [-1, 1]) {
       b = cabinXs[i];
     const levels = [0, 0.09, 0.91, 1];
     for (let j = 1; j < levels.length; j++) {
-      const glass = a >= 1190 && b <= 2170 && !(a >= 1650 && b <= 1690) && j === 2;
+      const glass = a >= 1310 && b <= 2170 && !(a >= 1580 && b <= 1610) && j === 2;
       join(
         levels.slice(j - 1, j + 1).map((t) => roof(a, side, t)),
         levels.slice(j - 1, j + 1).map((t) => roof(b, side, t)),
@@ -435,28 +435,28 @@ for (const side of [-1, 1]) {
 }
 // Rear bridge spoiler, two swept supports with a clear opening.
 part = 'spoiler';
-for (const side of [-1, 1]) {
-  const foot = (y) =>
-    [
-      [136, y, 849],
-      [231, y, 861],
-      [378, y, 1113],
-      [283, y, 1130],
-    ].map(([x, v, z]) => [x, side * v, z]);
-  join(foot(644), foot(699), 'paint', true);
-  face(foot(699));
-  face(foot(644));
-}
-const blade = (y) => [
-  [170, y, 1124],
-  [215, y, 1155],
-  [366, y, 1163],
-  [400, y, 1145],
-  [340, y, 1120],
+// Trace the stock bridge in the side elevation, with a curved return into the deck.
+const bridge = [
+  [753, 152, 584, 905, 25],
+  [740, 154, 504, 976, 28],
+  [714, 148, 410, 1060, 29],
+  [681, 136, 345, 1137, 29],
+  [634, 123, 305, 1188, 26],
+  [540, 120, 286, 1208, 22],
+  [0, 122, 282, 1221, 20],
 ];
-join(blade(-720), blade(720), 'paint', true);
-face(blade(-720));
-face(blade(720));
+for (const side of [-1, 1]) {
+  let previous;
+  for (const [y, back, front, z, r] of bridge) {
+    const loop = Array.from({ length: 24 }, (_, i) => {
+      const t = (i * Math.PI) / 12;
+      return [(back + front + (front - back) * Math.cos(t)) / 2, side * y, z + r * Math.sin(t)];
+    });
+    if (previous) join(previous, loop, 'paint', true);
+    else face(loop, 'paint');
+    previous = loop;
+  }
+}
 part = 'fascia';
 for (const side of [-1, 1]) {
   const patch = (x, coords, mat) =>
@@ -467,9 +467,9 @@ for (const side of [-1, 1]) {
   patch(
     4514,
     [
-      [0, 337],
-      [465, 345],
-      [448, 242],
+      [0, 381],
+      [466, 377],
+      [425, 233],
       [0, 232],
     ],
     'dark',
@@ -485,29 +485,46 @@ for (const side of [-1, 1]) {
       ],
       'lip',
     );
+  // Four individual lenses beneath a common rounded housing on each side.
+  const lamp = (x, y, z, ry, rz, mat) =>
+    patch(
+      x,
+      Array.from({ length: 48 }, (_, i) => {
+        const t = (i * Math.PI) / 24;
+        return [y + ry * Math.cos(t), z + rz * Math.sin(t)];
+      }),
+      mat,
+    );
+  const housing = Array.from({ length: 48 }, (_, i) => {
+    const t = (i * Math.PI) / 24,
+      c = Math.cos(t),
+      v = Math.sin(t);
+    return [
+      467 + 248 * Math.sign(c) * Math.abs(c) ** 0.48,
+      628 + 60 * Math.sign(v) * Math.abs(v) ** 0.65,
+    ];
+  });
+  patch(2, housing, 'lip');
+  for (const [y, mat] of [
+    [298, 'lens'],
+    [409, 'red'],
+    [523, 'red'],
+    [636, 'amber'],
+  ]) {
+    lamp(1, y, 628, 48, 45, 'dark');
+    lamp(0.5, y, 628, 42, 39, mat);
+    lamp(0, y - 6, 642, 23, 5, 'lens');
+  }
   patch(
     2,
     [
-      [243, 615],
-      [556, 628],
-      [555, 508],
-      [245, 501],
+      [0, 468],
+      [232, 468],
+      [213, 334],
+      [0, 334],
     ],
     'lip',
   );
-  for (const y of [332, 477]) {
-    const disc = (radius, x, mat) =>
-      face(
-        Array.from({ length: 32 }, (_, i) => [
-          x,
-          side * y + radius * Math.cos((i * Math.PI) / 16),
-          565 + radius * Math.sin((i * Math.PI) / 16),
-        ]),
-        mat,
-      );
-    disc(45, 1, 'red');
-    disc(28, 0, 'amber');
-  }
 }
 const vertices = [],
   lookup = new Map(),
