@@ -117,9 +117,9 @@ export class BootScene extends BaseScene {
     for (const a of manifest.spritesheets) this.load.spritesheet(a.key, a.path, a.frame);
     for (const a of manifest.audio) this.load.audio(a.key, [].concat(a.path));
     preloadSounds(this); // звуки из src/assets/audio — только те, что уже есть
-    this.load.svg('palych_coupe', 'assets/images/car/palych-coupe.svg');
+    this.load.image('palych_coupe', 'assets/images/car/palych-coupe.png');
     this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      this.textures.get('palych_coupe').setFilter(Phaser.Textures.FilterMode.LINEAR);
+      this.textures.get('palych_coupe').setFilter(Phaser.Textures.FilterMode.NEAREST);
     });
     preloadCar(this); // слои машины игрока: список берётся из data/car.json
   }
