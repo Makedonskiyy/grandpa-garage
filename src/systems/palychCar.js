@@ -26,8 +26,8 @@ export function buildRivalCar(scene, { x, y, scale = 1 }) {
     const size = radius / (car.wheels.radius * car.density);
     const layer = (key) => scene.add.sprite(axle, -radius, key, 0).setScale(size);
     const disc = layer('wheel_disc_m'),
-      tire = layer('wheel_tire_stock_m'),
-      rim = layer('wheel_rim_six');
+      tire = layer('wheel_tire_sport_m'),
+      rim = layer('wheel_rim_mesh').setTint(0xc99c74);
     rig.add([disc, layer('wheel_caliper_m'), tire, rim]);
     return { radiusMm, layers: [disc, tire, rim], angle: 0 };
   });
