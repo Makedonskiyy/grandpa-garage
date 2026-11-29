@@ -1075,24 +1075,22 @@ kbd {
  * видно по подсвеченному персонажу. Текст — Literata, крупно; внизу справа — «дальше».
  */
 .story__box {
-  left: 200px;
-  right: 200px;
-  bottom: 48px;
-  min-height: 184px;
-  padding: 28px 48px 36px;
+  left: 50%;
+  bottom: 52px;
+  width: 1160px;
+  transform: translateX(-50%);
+  padding: 24px 36px 22px;
   display: grid;
-  align-content: start;
-  gap: 12px;
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgb(20 18 16 / 0.9), rgb(12 11 10 / 0.96));
-  box-shadow:
-    inset 0 1px 0 rgb(239 233 222 / 0.1),
-    inset 0 0 0 1px rgb(239 233 222 / 0.06),
-    0 24px 60px rgb(0 0 0 / 0.5);
-  color: #efe9de;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 32px;
+  align-items: end;
+  border: 1px solid rgb(241 213 176 / 0.17);
+  border-radius: 12px;
+  background: #1c1814;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.38);
+  color: var(--ui-text);
   font-family: var(--font-story);
-  cursor: pointer;
-  animation: story-box-in 320ms var(--ui-ease);
+  animation: story-box-in 220ms var(--ui-ease);
 }
 
 .story__box.is-hidden {
@@ -1102,74 +1100,64 @@ kbd {
 @keyframes story-box-in {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    translate: 0 8px;
   }
 }
 
 .story__name {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-family: var(--font-ui);
-  font-size: 22px;
-  font-weight: 600;
+  grid-column: 1 / -1;
+  width: fit-content;
+  padding-left: 10px;
+  border-left: 3px solid var(--ui-accent);
   color: var(--ui-accent);
-  animation: story-tag 320ms var(--ui-ease);
-}
-
-/* Короткая черта перед именем — как тире в пьесе. */
-.story__name::before {
-  content: '';
-  width: 24px;
-  height: 2px;
-  border-radius: 1px;
-  background: currentColor;
-}
-
-@keyframes story-tag {
-  from {
-    opacity: 0;
-    transform: translateX(-8px);
-  }
+  font: 650 22px/1.2 var(--font-ui);
 }
 
 .story__box--right .story__name {
-  justify-content: flex-end;
-}
-
-.story__box--right .story__name::before {
-  order: 2;
+  justify-self: end;
+  padding-inline: 0 10px;
+  border-inline-start: 0;
+  border-inline-end: 3px solid var(--ui-accent);
 }
 
 .story__text {
-  font-size: 34px;
-  line-height: 1.45;
+  margin: 0;
+  min-height: 2.75em;
+  font-size: 32px;
+  line-height: 1.38;
   white-space: pre-wrap;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
 .story__next {
-  position: absolute;
-  right: 36px;
-  bottom: 28px;
-  width: 0;
-  height: 0;
-  border-left: 9px solid transparent;
-  border-right: 9px solid transparent;
-  border-top: 11px solid var(--ui-accent);
-  opacity: 0;
-  transition: opacity var(--ui-fast) var(--ui-ease);
+  pointer-events: auto;
+  min-width: 186px;
+  min-height: 52px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--ui-accent);
+  color: var(--ui-ink);
+  font: 650 19px/1.2 var(--font-ui);
+  cursor: pointer;
 }
 
-.story-layer.is-done .story__next {
-  opacity: 0.9;
-  animation: story-next 800ms ease-in-out infinite alternate;
+.story__next:hover:not(:disabled) {
+  filter: brightness(1.1);
 }
 
-@keyframes story-next {
-  to {
-    transform: translateY(5px);
-  }
+.story__next:disabled,
+.story-note__hint:disabled {
+  background: #312a23;
+  color: #d0bdab;
+  cursor: default;
+}
+
+.story__next:focus-visible,
+.story-note__hint:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
 }
 
 /* ---------- Записка деда на верстаке ---------- */
@@ -1229,8 +1217,9 @@ kbd {
   bottom: 42px;
   transform: translateX(-50%);
   padding: 14px 24px;
-  border-radius: 999px;
-  font: 500 24px/1 var(--font-ui);
+  border: 1px solid rgb(241 213 176 / 0.17);
+  border-radius: 8px;
+  font: 600 22px/1.2 var(--font-ui);
   color: var(--ui-text);
   background: rgb(18 16 14 / 0.85);
   box-shadow: inset 0 0 0 1px var(--ui-line-strong);
@@ -1313,7 +1302,7 @@ kbd {
 .story-note__line {
   margin: 0;
   font-family: 'Caveat Variable', 'Caveat', cursive;
-  font-size: 48px;
+  font-size: 44px;
   line-height: 61px;
   animation: note-write 700ms ease-out;
 }
@@ -1358,61 +1347,31 @@ kbd {
   text-shadow: 0 2px 10px rgb(0 0 0 / 0.7);
 }
 
-/* Дата поверх фото: тёмная полоса через весь экран, чтобы текст читался и на светлом небе. */
-.story__date {
-  justify-self: stretch;
+.story__date,
+.story__caption {
   display: grid;
-  place-items: center;
-  margin-top: -200px;
-  padding: 48px 0;
-  background: linear-gradient(
-    to right,
-    rgb(14 13 12 / 0) 0%,
-    rgb(14 13 12 / 0.72) 24%,
-    rgb(14 13 12 / 0.72) 76%,
-    rgb(14 13 12 / 0) 100%
-  );
-  animation: story-band 900ms var(--ui-ease);
+  justify-items: center;
+  gap: 22px;
+  max-width: 1000px;
+  padding: 32px 54px;
+  border: 1px solid rgb(241 213 176 / 0.19);
+  border-radius: 12px;
+  background: rgb(26 22 18 / 0.94);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.38);
 }
 
-/* Полоса под датой раскрывается от центра, текст проявляется из разреженного. */
-@keyframes story-band {
-  from {
-    clip-path: inset(0 50%);
-  }
-
-  to {
-    clip-path: inset(0 0);
-  }
-}
-
-@keyframes story-date-text {
-  from {
-    opacity: 0;
-    letter-spacing: 0.2em;
-  }
+.story__date {
+  border-top: 3px solid var(--ui-accent);
 }
 
 .story__date .story__text {
-  max-width: 1200px;
-  animation: story-date-text 1400ms var(--ui-ease);
-  text-shadow: 0 2px 8px rgb(0 0 0 / 0.6);
-  font-size: 56px;
-  line-height: 1.3;
-}
-
-.story__caption {
-  max-width: 1100px;
-  margin-top: -200px;
-  padding: 40px 56px;
-  border-radius: 20px;
-  background: rgb(22 21 19 / 0.88);
-  animation: ui-rise 500ms var(--ui-ease);
+  min-height: 2.5em;
+  font-size: 46px;
+  line-height: 1.25;
 }
 
 .story__caption .story__text {
-  font-size: 38px;
-  line-height: 1.4;
+  font-size: 34px;
 }
 
 .story__controls {
@@ -1695,7 +1654,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .story__body.is-hop,
   .story__actor.is-talking .story__sprite,
-  .story-layer.is-done .story__next {
+  .story__box {
     animation: none;
   }
 }

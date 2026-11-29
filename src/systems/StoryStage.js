@@ -139,6 +139,8 @@ export class StoryStage {
     this.actors = { left: null, right: null };
     this.timers = [];
     this.resolve = null;
+    this.voicePlaying = false;
+    this.dateReady = false;
 
     this.$shade = el('div', { class: 'ui-abs story__shade' });
     this.$actors = el('div', { class: 'ui-abs story__actors' });
@@ -163,7 +165,12 @@ export class StoryStage {
 
     this.onPointer = () => this.advance();
     this.onKey = (e) => {
-      if (this.$controls.contains(document.activeElement)) return;
+      if (
+        this.$controls.contains(document.activeElement) ||
+        document.activeElement === this.$next ||
+        this.$note.contains(document.activeElement)
+      )
+        return;
       if (!e.repeat && ['Space', 'Enter', 'NumpadEnter'].includes(e.code)) {
         e.preventDefault();
         this.advance();
@@ -201,7 +208,7 @@ export class StoryStage {
       this.#completeTyping();
       return;
     }
-    if (this.line.kind === 'date') return; // дата сменяется сама
+    if (this.voicePlaying || this.line.kind === 'date') return;
     const next = this.line.next;
     if (next === null) this.finish();
     else this.#show(next);
@@ -210,6 +217,8 @@ export class StoryStage {
   /** Немедленно закрывает историю (кнопка «Пропустить»). */
   finish(callResolve = true) {
     stopVoice();
+    this.voicePlaying = false;
+    this.$next = null;
     this.#stopTyping();
     this.holdTimer?.remove();
     this.noteTimer?.remove();
@@ -246,6 +255,7 @@ export class StoryStage {
     const line = byId.get(id);
     if (!line) throw new Error(`Нет реплики ${id}`);
     this.line = line;
+    this.dateReady = false;
     if (line.kind === 'note') return this.#openNoteGroup(line);
     if (line.bg === 'workbench') this.#showFoldedNote(false);
     else this.$note.hidden = true;
@@ -260,8 +270,34 @@ export class StoryStage {
     this.#focus(line.who);
     this.layer.dataset.kind = line.kind;
     this.#layout(line);
-    this.voicedLine = playVoice(`story-${line.id}`);
+    this.#speak(line);
     this.#startTyping();
+  }
+
+  #speak(line) {
+    this.voicePlaying = playVoice(`story-${line.id}`, () => {
+      this.voicePlaying = false;
+      if (!this.typing) this.#stopMouth();
+      this.#updateAdvance();
+      if (this.dateReady) this.#afterDate();
+    });
+  }
+
+  #updateAdvance() {
+    if (this.note?.phase === 'open') {
+      const button = this.$note.querySelector('.story-note__hint');
+      button.disabled = this.voicePlaying;
+      button.textContent = this.voicePlaying
+        ? t('story.voicing')
+        : t(this.note.shown === this.note.lines.length ? 'story.noteClose' : 'story.noteNext');
+    }
+    if (!this.$next) return;
+    this.$next.disabled = !this.typing && this.voicePlaying;
+    this.$next.textContent = this.typing
+      ? t('story.showText')
+      : this.voicePlaying
+        ? t('story.voicing')
+        : t(this.line.next === null ? 'story.finish' : 'story.next');
   }
 
   // ---------- Записка ----------
@@ -277,10 +313,10 @@ export class StoryStage {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.note = { lines, shown: 0, phase: 'folded', reducedMotion };
     this.#stopTyping();
+    this.$next = null;
     clear(this.$box);
     this.$box.className = 'ui-abs story__box is-hidden';
     this.layer.dataset.kind = 'note';
-    this.layer.classList.add('is-done');
     this.#showFoldedNote(true);
     audio.playSfx(SFX.NOTE_APPEAR, { volume: 0.7 });
   }
@@ -316,7 +352,7 @@ export class StoryStage {
             el('span', { class: 'story-note__seal', text: t('story.noteFrom') }),
           ]),
         ]),
-        el('div', { class: 'story-note__hint', text: t('story.noteNext') }),
+        el('button', { class: 'story-note__hint', type: 'button', text: t('story.noteNext') }),
       );
       const unfold = () => audio.playSfx(SFX.NOTE_UNFOLD);
       this.noteTimer = this.scene.time.delayedCall(n.reducedMotion ? 0 : NOTE_OPEN_MS, () => {
@@ -328,6 +364,7 @@ export class StoryStage {
       else this.holdTimer = this.scene.time.delayedCall(NOTE_OPEN_MS * 0.27, unfold);
       return;
     }
+    if (this.voicePlaying) return;
     if (n.phase === 'open' && n.shown < n.lines.length) return this.#noteLine();
     if (n.phase === 'open') {
       stopVoice();
@@ -353,10 +390,8 @@ export class StoryStage {
       for (const side of ['left', 'right'])
         if (side in line.cast) this.#setActor(side, line.cast[side]);
     this.$paper.append(el('p', { class: 'story-note__line', text: line.text }));
-    void playVoice(`story-${line.id}`);
-    if (n.shown === n.lines.length) {
-      this.$note.querySelector('.story-note__hint').textContent = t('story.noteClose');
-    }
+    this.#speak(line);
+    this.#updateAdvance();
     audio.playSfx(SFX.NOTE_WRITE, { volume: 0.6 });
   }
 
@@ -364,8 +399,17 @@ export class StoryStage {
     clear(this.$box);
     clear(this.$center);
     this.$text = el('div', { class: 'story__text' });
+    this.$next =
+      line.kind === 'date'
+        ? null
+        : el('button', {
+            type: 'button',
+            class: 'story__next',
+            onpointerdown: (e) => e.stopPropagation(),
+            onclick: () => this.advance(),
+          });
     if (line.kind === 'date' || line.kind === 'caption') {
-      this.$center.append(el('div', { class: `story__${line.kind}` }, this.$text));
+      this.$center.append(el('div', { class: `story__${line.kind}` }, [this.$text, this.$next]));
       return;
     }
     const speaker = story.speakers[line.who];
@@ -385,7 +429,7 @@ export class StoryStage {
         text: line.kind === 'note' ? (speaker.noteTitle ?? speaker.name) : speaker.name,
       }),
       this.$text,
-      el('div', { class: 'story__next', 'aria-hidden': 'true' }),
+      this.$next,
     );
   }
 
@@ -553,8 +597,8 @@ export class StoryStage {
 
   #startTyping() {
     this.typing = true;
+    this.#updateAdvance();
     this.shown = 0;
-    this.layer.classList.remove('is-done');
     const actor = this.#speaker();
     if (actor && this.line.kind === 'speech') {
       actor.talking = true;
@@ -577,16 +621,14 @@ export class StoryStage {
       callback: () => {
         this.shown += 1;
         this.$text.textContent = this.line.text.slice(0, this.shown);
-        if (!this.voicedLine && this.shown % cfg.clickEveryChars === 0)
+        if (!this.voicePlaying && this.shown % cfg.clickEveryChars === 0)
           audio.playSfx(SFX.TYPE, { volume: 0.5 });
         if (this.shown >= this.line.text.length) this.#completeTyping();
       },
     });
   }
 
-  #stopTyping() {
-    this.timer?.remove();
-    this.timer = null;
+  #stopMouth() {
     clearInterval(this.mouth);
     this.mouth = null;
     for (const a of Object.values(this.actors)) {
@@ -595,15 +637,24 @@ export class StoryStage {
       a.root.classList.remove('is-talking');
       this.#frame(a, FRAME.idle);
     }
+  }
+
+  #stopTyping() {
+    this.timer?.remove();
+    this.timer = null;
     this.typing = false;
+    if (!this.voicePlaying) this.#stopMouth();
   }
 
   #completeTyping() {
     this.#stopTyping();
     this.$text.textContent = this.line.text;
-    this.layer.classList.add('is-done');
+    this.#updateAdvance();
     if (this.line.kind === 'date') {
-      this.holdTimer = this.scene.time.delayedCall(cfg.dateHoldMs, () => this.#afterDate());
+      this.holdTimer = this.scene.time.delayedCall(cfg.dateHoldMs, () => {
+        this.dateReady = true;
+        if (!this.voicePlaying) this.#afterDate();
+      });
     }
   }
 
