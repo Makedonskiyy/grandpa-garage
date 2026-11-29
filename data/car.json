@@ -3,7 +3,7 @@
   "density": 3,
   "size": { "width": 288, "height": 96 },
   "anchor": { "x": 144, "y": 92 },
-  "windows": { "x": 51, "y": 17.333333333333332 },
+  "windows": { "x": 50, "y": 16.666666666666668 },
   "wheels": {
     "rear": { "x": 67.18, "y": 72.64 },
     "front": { "x": 224.76, "y": 72.64 },
@@ -32,10 +32,27 @@
   },
   "archGap": 1.28,
   "noTires": { "tire": "old", "rim": "steelOld" },
-  "overlays": {
-    "body_rusty": "rust",
-    "body_cage": "cage",
-    "body_light": "light"
+  "bodies": {
+    "body_rusty": {
+      "base": "car_base",
+      "paint": "car_paint",
+      "tone": "car_tone"
+    },
+    "body_restored": {
+      "base": "car_body_restored_base",
+      "paint": "car_body_restored_paint",
+      "tone": "car_body_restored_tone"
+    },
+    "body_cage": {
+      "base": "car_body_cage_base",
+      "paint": "car_body_cage_paint",
+      "tone": "car_body_cage_tone"
+    },
+    "body_light": {
+      "base": "car_body_light_base",
+      "paint": "car_body_light_paint",
+      "tone": "car_body_light_tone"
+    }
   },
   "spoilers": {
     "spoiler_lip": { "paint": "car_spoiler_lip_paint" },

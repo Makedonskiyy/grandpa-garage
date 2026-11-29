@@ -1,7 +1,7 @@
 import { BaseScene } from './BaseScene.js';
 import { SCENES, MUSIC, AMB, WORLD } from '../config/constants.js';
 import { buildCar } from '../systems/buildCar.js';
-import { buildMarkII, MARK2 } from '../systems/markII.js';
+import { buildRivalCar, coupeLength } from '../systems/palychCar.js';
 import { StoryStage } from '../systems/StoryStage.js';
 import { audio } from '../systems/AudioManager.js';
 import { gameState } from '../gameState.js';
@@ -10,11 +10,8 @@ const YARD = 'palych_arrival';
 const GROUND = 278;
 const SKYLINE_SCALE = 1.53;
 // Замер от бампера до бампера у непрозрачной части car_base, без полей текстуры.
-const SKYLINE_VISIBLE_LENGTH = 273.33;
 const SKYLINE_FRONT = 136;
-const WORLD_PER_MM = (SKYLINE_VISIBLE_LENGTH * SKYLINE_SCALE) / 4600;
-const MARK2_SCALE = (MARK2.lengthMm * WORLD_PER_MM) / MARK2.visibleLength;
-const MARK2_HALF_WIDTH = (MARK2.visibleLength * MARK2_SCALE) / 2;
+const rivalHalfWidth = (coupeLength * SKYLINE_SCALE) / 2;
 const CENTER_X = WORLD.width / 2;
 const BUMPER_GAP = 48;
 
@@ -39,22 +36,24 @@ export class PalychScene extends BaseScene {
       scale: SKYLINE_SCALE,
       dirty: gameState.car.dirty,
     });
-    const rival = buildMarkII(this, {
-      x: WORLD.width + MARK2_HALF_WIDTH + 8,
+    const rival = buildRivalCar(this, {
+      x: WORLD.width + rivalHalfWidth + 8,
       y: GROUND,
-      scale: MARK2_SCALE,
+      scale: SKYLINE_SCALE,
     });
-    rival.scaleX = -MARK2_SCALE;
+    rival.scaleX = -SKYLINE_SCALE;
     let previousX = rival.x;
     await new Promise((resolve) =>
       this.tweens.add({
         targets: rival,
-        x: CENTER_X + BUMPER_GAP / 2 + MARK2_HALF_WIDTH,
+        x: CENTER_X + BUMPER_GAP / 2 + rival.front,
         duration: 2200,
         ease: 'Cubic.easeOut',
         onUpdate: () => {
-          const rotation = (previousX - rival.x) / (MARK2_SCALE * rival.wheelR);
-          for (const wheel of rival.wheels) wheel.rotation += rotation;
+          rival.stepDistance(
+            this.game.loop.delta / 1000,
+            (previousX - rival.x) / ((SKYLINE_SCALE * coupeLength) / 4.515),
+          );
           previousX = rival.x;
         },
         onComplete: resolve,

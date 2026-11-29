@@ -25,7 +25,7 @@
  *   npm run car -- --preview — плюс превью art/preview/car.png и собранный PNG car-r34.png
  */
 import sharp from 'sharp';
-import { mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
 
@@ -380,11 +380,6 @@ const HEAD_BIG = [
   [757, 159],
   [756.6, 151.2],
 ];
-// Секции фары (по x) и блики ламп — как на чертёжной фаре, только крупнее.
-const LAMPS = [
-  { x0: 772, x1: 787, glint: [779, 160] },
-  { x0: 791, x1: 816, glint: [803, 162] },
-];
 const MIRROR_BOX = { x0: 490, x1: 526, y0: 92, y1: 114 };
 // Плечо и линия двери — для полос света (сами линии рисует чертёж).
 const SHOULDER = X2([
@@ -400,13 +395,24 @@ const DOOR_LINE = X2([
   [220, 92.2],
   [296, 94],
 ]);
-const DUCKTAIL = X2([
-  [21, 50.4],
-  [22.6, 47.4],
-  [38, 47],
-  [48, 48.6],
-  [50, 50.6],
-]);
+const DUCKTAIL = 'M34 98 L34 89 Q34 85 40 85 Q52 86 69 89 L113 94 L112 98 Q70 97 34 98Z';
+
+const BODIES = {
+  body_rusty: { base: 'car_base', paint: 'car_paint', tone: 'car_tone', style: 'rust' },
+  body_restored: {
+    style: 'restored',
+    lower: 'L617 248 H258 L126 248 Q88 247 43 235 Q27 230 26 218Z',
+  },
+  body_cage: {
+    style: 'cage',
+    lower: 'L618 253 H257 L127 253 Q87 251 40 236 Q25 230 25 218Z',
+  },
+  body_light: {
+    style: 'light',
+    lower: 'L619 249 H257 Q185 249 125 249 Q84 248 40 234 Q25 230 25 218Z',
+    blackSills: true,
+  },
+};
 
 const dist = (x, y, cx) => Math.hypot(x + 0.5 - cx, y + 0.5 - AXY);
 
@@ -422,16 +428,50 @@ function along(points, x) {
 
 // ---------- Кузов ----------
 
-async function bodyMasks() {
+async function maskFromPath(path) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><path d="${path}"/></svg>`;
+  const pixels = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
+  const mask = new Mask();
+  for (let i = 0; i < mask.bits.length; i++) mask.bits[i] = pixels[i * 4 + 3] >= 128 ? 1 : 0;
+  return mask;
+}
+
+async function cleanSilhouette(lower) {
+  const panels = await maskFromPath(
+    'M24 176 C24 168 27 164 31 160 L34 118 Q35 101 53 95 L119 95 Q135 95 147 92 ' +
+      'L266 48 Q279 41 301 39 Q400 30 471 45 Q482 47 490 54 L590 108 Q601 111 611 108 ' +
+      'Q714 116 783 136 Q823 147 826 158 L829 179 Q840 184 839 197 ' +
+      'Q838 211 831 230 L831 253 Q831 255 827 255 H724 ' +
+      lower,
+  );
+  return panels.minus(...[AXR, AXF].map((x) => ellipseMask(x, AXY, ARCH_R, ARCH_R)));
+}
+
+async function bodyMasks({ lower, blackSills } = {}) {
   const m = await loadMaps();
+  if (lower) {
+    m.body = await cleanSilhouette(lower);
+    for (const part of ['door', 'quarter', 'wind', 'rear', 'dark', 'marker'])
+      m[part] = m[part].minus(m[part].minus(m.body));
+  }
   // Обычный GT-R: под передним бампером — сплошная чёрная губа, сзади — чёрная кромка.
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++)
-      if (m.body.at(x, y) && ((x > 700 && y >= 240) || (x < 150 && y >= 232))) m.dark.put(x, y);
+      if (
+        m.body.at(x, y) &&
+        ((x > 700 && y >= 240) ||
+          (x < 150 && y >= 232) ||
+          (blackSills && x >= 258 && x <= 619 && y >= 240))
+      )
+        m.dark.put(x, y);
   m.side = m.door.or(m.quarter);
   m.glass = m.side.or(m.wind, m.rear);
   m.vent = polyMask(LOWER_VENT);
   m.duct = polyMask(SIDE_DUCT);
+  if (lower) {
+    m.vent = m.vent.minus(m.vent.minus(m.body));
+    m.duct = m.duct.minus(m.duct.minus(m.body));
+  }
   m.tail = ellipseMask(TAIL.cx, TAIL.cy, TAIL.rx, TAIL.ry, TAIL.tilt);
   // Фара — крупнее чертёжной, но в пределах кузова.
   const head = polyMask(HEAD_BIG);
@@ -496,7 +536,7 @@ function paintTone(x, y, top) {
   return v;
 }
 
-function drawBody(m) {
+function drawBody(m, clean = false) {
   const paint = new Pix();
   const base = new Pix();
   const tone = new Pix();
@@ -507,9 +547,10 @@ function drawBody(m) {
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++)
       if (inPaint(x, y)) paint.set(x, y, gray(snap(paintTone(x, y, top))));
-  for (let x = 0; x < W; x += 2)
-    if (inPaint(x, 168) && paintTone(x, 167, top) > paintTone(x, 168, top))
-      paint.set(x, 168, gray(G.side));
+  if (!clean)
+    for (let x = 0; x < W; x += 2)
+      if (inPaint(x, 168) && paintTone(x, 167, top) > paintTone(x, 168, top))
+        paint.set(x, 168, gray(G.side));
 
   // 2. Блик под окнами.
   for (let y = 1; y < 128; y++)
@@ -528,20 +569,19 @@ function drawBody(m) {
       }
 
   // 4. Линии чертежа — швы: щель темнее, точка под ней на ступень светлее.
+  // Трассированные швы на старом кузове местами совпадают с грязным наружным краем.
+  const seam = (x, y) =>
+    m.lines.at(x, y) &&
+    (!clean ||
+      (m.body.at(x - 5, y) && m.body.at(x + 5, y) && m.body.at(x, y - 5) && m.body.at(x, y + 5)));
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
-      if (!m.lines.at(x, y) || !m.paint.at(x, y) || m.body.edge(x, y)) continue;
-      paint.set(x, y, gray(y > 196 ? G.low : G.dark));
+      if (!seam(x, y) || !m.paint.at(x, y) || m.body.edge(x, y)) continue;
+      paint.set(x, y, gray(y > 196 || clean ? G.low : G.dark));
     }
   for (let y = H - 2; y >= 0; y--)
     for (let x = 0; x < W; x++)
-      if (
-        y < 196 &&
-        m.lines.at(x, y) &&
-        m.paint.at(x, y) &&
-        inPaint(x, y + 1) &&
-        !m.lines.at(x, y + 1)
-      )
+      if (y < 196 && seam(x, y) && m.paint.at(x, y) && inPaint(x, y + 1) && !seam(x, y + 1))
         paint.set(x, y + 1, gray(brighter(paint.value(x, y + 1))));
 
   // 5. Основа: стёкла, рамки, оптика, пластик.
@@ -613,11 +653,7 @@ function windowLayers(m) {
   const tint = new Pix();
   const reflection = new Pix();
   const inside = (pane, x, y) =>
-    pane.at(x, y) &&
-    !pane.edge(x, y) &&
-    !m.lines.at(x, y) &&
-    !m.dark.at(x, y) &&
-    !m.body.edge(x, y);
+    pane.at(x, y) && !m.dark.at(x, y) && m.body.at(x, y) && !m.body.edge(x, y);
   const onDoor = (x, y) => inside(m.door, x, y);
   const onQuarter = (x, y) => inside(m.quarter, x, y);
 
@@ -691,11 +727,6 @@ function drawLights(base, m) {
       // Косой блик по стеклу.
       if (Math.abs(x - 2 * y - (790 - 2 * 158)) < 1.5 && t < 0.7) c = C.lensGlare;
       if (Math.abs(x + 0.5 - HEAD_DIVIDER) < 0.8 && t > 0.12) c = C.chromeLo;
-      // Блик лампы в каждой секции — две точки на хроме, без нарисованных кругов.
-      for (const L of LAMPS) {
-        const [gx, gy] = L.glint;
-        if (Math.abs(x - gx) <= 1 && Math.abs(y - gy) <= 1) c = C.lensGlare;
-      }
       base.set(x, y, c);
     }
   paintLens(base, m.turn, C.amberEdge, '#8a4c14', '#c98a3c', '#5a300c');
@@ -749,26 +780,87 @@ function layerBrake(m) {
   return p;
 }
 
-/** Свет фары: середина отражателей обеих секций — её цвет задаёт «Внешний вид → Фары». */
+/** Две чаши в тёмном корпусе под общим стеклом. Все ступени тонируются одним цветом. */
 function layerHeadlight(m) {
   const p = new Pix();
-  let top = H;
-  let bottom = 0;
-  for (let y = 0; y < H; y++)
-    for (let x = 740; x < W; x++)
-      if (m.head.at(x, y)) {
-        top = Math.min(top, y);
-        bottom = Math.max(bottom, y);
+  const glass = m.head.minus(m.turn);
+  const clear = (x, y) =>
+    glass.at(x, y) && !m.head.edge(x, y) && Math.abs(x + 0.5 - HEAD_DIVIDER) >= 0.9;
+  const bowls = polyMask([
+    [770, 154],
+    [782, 155],
+    [785, 158],
+    [785, 168],
+    [782, 172],
+    [773, 171],
+    [770, 166],
+  ]).or(
+    polyMask([
+      [794, 156],
+      [806, 157],
+      [813, 161],
+      [817, 167],
+      [816, 172],
+      [810, 174],
+      [799, 172],
+      [793, 168],
+    ]),
+  );
+  const recesses = polyMask([
+    [772, 157],
+    [782, 158],
+    [783, 166],
+    [780, 169],
+    [775, 169],
+    [772, 165],
+  ]).or(
+    polyMask([
+      [796, 159],
+      [806, 160],
+      [812, 164],
+      [814, 168],
+      [812, 171],
+      [801, 170],
+      [795, 166],
+    ]),
+  );
+  const facets = polyMask([
+    [773, 161],
+    [781, 161],
+    [782, 164],
+    [778, 164],
+    [775, 167],
+    [773, 165],
+  ]).or(
+    polyMask([
+      [796, 163],
+      [804, 164],
+      [811, 162],
+      [813, 165],
+      [808, 167],
+      [806, 169],
+      [800, 168],
+      [797, 166],
+    ]),
+  );
+  for (let x = 756; x < 825; x++) {
+    let top = 146;
+    while (top < 178 && !clear(x, top)) top++;
+    for (let y = top; y < 178; y++) {
+      if (!clear(x, y)) continue;
+      const depth = y - top;
+      let value = depth < 5 ? 0.47 : depth < 14 ? 0.34 : 0.21;
+      if (bowls.at(x, y)) value = recesses.at(x, y) ? 0.41 : y < 163 ? 0.8 : 0.58;
+      if (facets.at(x, y)) {
+        const rib = Math.floor((x + (y >> 1)) / 2) % 2 === 0;
+        value = y < 164 ? (rib ? 0.91 : 0.72) : rib ? 0.68 : 0.53;
       }
-  for (let y = 0; y < H; y++)
-    for (let x = 740; x < W; x++) {
-      if (!m.head.at(x, y) || m.head.edge(x, y)) continue;
-      // Светится середина отражателей обеих секций.
-      const t = (y - top) / (bottom - top);
-      if (t < 0.32 || t > 0.62) continue;
-      if (!LAMPS.some((L) => x >= L.x0 && x <= L.x1)) continue;
-      p.set(x, y, gray(t < 0.45 ? 0.95 : 0.82), 170);
+      // Ступенчатый блик верхней кромки стекла, с разрывом у перегородки.
+      if ((depth === 1 || depth === 2) && x >= 773 && x < 816) value = 0.94;
+      if (y >= 175) value = 0.18;
+      p.set(x, y, gray(value));
     }
+  }
   return p;
 }
 
@@ -939,10 +1031,10 @@ function shadeShape(p, mk, v) {
     }
 }
 
-function layerSpoiler(kind, part, m) {
+async function layerSpoiler(kind, part, m) {
   const p = new Pix();
   if (kind === 'lip') {
-    if (part === 'paint') shadeShape(p, polyMask(DUCKTAIL), 0.84);
+    shadeShape(p, await maskFromPath(DUCKTAIL), 0.9);
     return p;
   }
   // Штатное крыло GT-R — с чертежа (класс wing в карте деталей).
@@ -1212,7 +1304,7 @@ async function strip(makePix) {
 // ---------- Сборка ----------
 
 async function main() {
-  rmSync(OUT, { recursive: true, force: true });
+  // Здесь лежат и ручные ассеты, например SVG машины Палыча.
   mkdirSync(OUT, { recursive: true });
   const files = {};
   const save = async (name, buf) => {
@@ -1221,24 +1313,42 @@ async function main() {
   };
 
   const m = await bodyMasks();
-  const { paint, base, tone } = drawBody(m);
   const { tint: windowTint, reflection, region } = windowLayers(m);
   await save('car_shadow', await layerShadow(m).png());
   await save('car_wells', await layerWells(m).png());
-  await save('car_base', await base.png());
   await save('car_glass_tint', await windowTint.png(region));
   await save('car_glass_reflection', await reflection.png(region));
-  await save('car_paint', await paint.png());
-  await save('car_tone', await tone.png());
+
+  const bodies = {};
+  for (const [id, variant] of Object.entries(BODIES)) {
+    const mask = variant.lower ? await bodyMasks(variant) : m;
+    const { base, paint, tone } = drawBody(mask, Boolean(variant.lower));
+    const key = `car_body_${variant.style}`;
+    const textures = {
+      base: variant.base ?? `${key}_base`,
+      paint: variant.paint ?? `${key}_paint`,
+      tone: variant.tone ?? `${key}_tone`,
+    };
+    bodies[id] = textures;
+    const finish = await tone.png();
+    const toneBuffer =
+      variant.style === 'restored'
+        ? finish
+        : await sharp(finish)
+            .composite([{ input: await layerOverlay(variant.style, mask).png() }])
+            .png()
+            .toBuffer();
+    await save(textures.base, await base.png());
+    await save(textures.paint, await paint.png());
+    await save(textures.tone, toneBuffer);
+  }
   await save('car_headlight', await layerHeadlight(m).png());
   await save('car_brake', await layerBrake(m).png());
   await save('car_dirt', await layerDirt(m).png());
   await save('car_dust', await layerDust(m).png());
-  for (const k of ['rust', 'cage', 'light'])
-    await save(`car_overlay_${k}`, await layerOverlay(k, m).png());
-  await save('car_spoiler_lip_paint', await layerSpoiler('lip', 'paint', m).png());
-  await save('car_spoiler_wing_paint', await layerSpoiler('wing', 'paint', m).png());
-  await save('car_spoiler_wing_base', await layerSpoiler('wing', 'base', m).png());
+  await save('car_spoiler_lip_paint', await (await layerSpoiler('lip', 'paint', m)).png());
+  await save('car_spoiler_wing_paint', await (await layerSpoiler('wing', 'paint', m)).png());
+  await save('car_spoiler_wing_base', await (await layerSpoiler('wing', 'base', m)).png());
   await save('car_bricks', await layerBricks().png());
   for (const [id, t] of Object.entries(TIRE_KINDS))
     for (const [size, r] of Object.entries(RIM_SIZE))
@@ -1273,7 +1383,7 @@ async function main() {
     // Зазор между шиной и аркой: кузов на подвеске не должен наезжать на колесо.
     archGap: +((ARCH_R - TIRE_R) / 3).toFixed(2),
     noTires: { tire: 'old', rim: 'steelOld' },
-    overlays: { body_rusty: 'rust', body_cage: 'cage', body_light: 'light' },
+    bodies,
     spoilers: {
       spoiler_lip: { paint: 'car_spoiler_lip_paint' },
       spoiler_wing: { paint: 'car_spoiler_wing_paint', base: 'car_spoiler_wing_base' },
@@ -1281,11 +1391,11 @@ async function main() {
   };
   writeFileSync(`${ROOT}data/car.json`, await format(JSON.stringify(meta), { parser: 'json' }));
   console.log(`✓ ${Object.keys(files).length} файлов в public/assets/images/car, data/car.json`);
-  if (PREVIEW) await preview(files, region);
+  if (PREVIEW) await preview(files, region, bodies);
 }
 
 /** Превью вариантов и собранный PNG 864×288 с прозрачным фоном. */
-async function preview(files, windowRegion) {
+async function preview(files, windowRegion, bodies) {
   const tint = async (buf, hex) => {
     const { data, info } = await sharp(buf)
       .ensureAlpha()
@@ -1332,11 +1442,11 @@ async function preview(files, windowRegion) {
       add(files.car_bricks);
     }
     if (v.spoiler === 'wing') add(files.car_spoiler_wing_base);
-    add(files.car_base);
+    const body = bodies[v.body ?? 'body_restored'];
+    add(files[body.base]);
+    add(await tint(files[body.paint], v.paint));
+    add(files[body.tone]);
     add(files.car_glass_reflection, windowRegion.left, windowRegion.top);
-    add(await tint(files.car_paint, v.paint));
-    add(files.car_tone);
-    if (v.overlay) add(files[`car_overlay_${v.overlay}`]);
     if (v.spoiler === 'lip') add(await tint(files.car_spoiler_lip_paint, v.paint));
     if (v.spoiler === 'wing') add(await tint(files.car_spoiler_wing_paint, v.paint));
     add(await tint(files.car_headlight, '#ffe8b0'));
@@ -1347,13 +1457,13 @@ async function preview(files, windowRegion) {
       .toBuffer();
   };
   const variants = [
-    { paint: '#a8adb3', tire: null, overlay: 'rust', dirt: true },
+    { paint: '#a8adb3', tire: null, body: 'body_rusty', dirt: true },
     { paint: '#e8e8e0', tire: 'stock', rim: '#c0c4c8' },
     {
       paint: '#1f3f8f',
       tire: 'slicks',
       rimStyle: 'multi',
-      overlay: 'light',
+      body: 'body_light',
       rim: '#9a9ea6',
       spoiler: 'wing',
       frame: 3,
@@ -1362,12 +1472,19 @@ async function preview(files, windowRegion) {
       paint: '#8b1a2b',
       tire: 'studded',
       rimStyle: 'steel',
-      overlay: 'cage',
+      body: 'body_cage',
       rim: '#c0c4c8',
       spoiler: 'lip',
       frame: 6,
     },
-    { paint: '#e0b022', tire: 'mud', rimStyle: 'mesh', overlay: 'rust', rim: '#c9a23a', frame: 2 },
+    {
+      paint: '#e0b022',
+      tire: 'mud',
+      rimStyle: 'mesh',
+      body: 'body_rusty',
+      rim: '#c9a23a',
+      frame: 2,
+    },
     { paint: '#3a3d42', tire: 'sport', rimStyle: 'five', rim: '#1c1c1f', frame: 5 },
   ];
   const rows = [];

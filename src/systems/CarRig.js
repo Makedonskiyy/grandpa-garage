@@ -47,18 +47,15 @@ const TEX = 1 / DENSITY;
 
 const IMAGES = [
   'car_wells',
-  'car_base',
   'car_glass_tint',
   'car_glass_reflection',
-  'car_paint',
-  'car_tone',
   'car_headlight',
   'car_brake',
   'car_dirt',
   'car_dust',
   'car_bricks',
   ...CALIPERS,
-  ...Object.values(car.overlays).map((k) => `car_overlay_${k}`),
+  ...Object.values(car.bodies).flatMap(Object.values),
   ...Object.values(car.spoilers).flatMap((s) => Object.values(s)),
 ];
 
@@ -75,6 +72,7 @@ export function preloadCar(scene) {
   scene.load.once(Phaser.Loader.Events.COMPLETE, () => {
     const keys = [...new Set(IMAGES), ...WHEEL_SHEETS];
     for (const key of keys) scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    scene.textures.get('car_headlight').setFilter(Phaser.Textures.FilterMode.NEAREST);
   });
 }
 
@@ -190,15 +188,15 @@ function beamTexture(scene) {
 
 /** Один нейтральный ореол для всех цветов. Оттенок задаётся на спрайте. */
 function headlightGlowTexture(scene) {
-  return glowTexture(scene, 'fx_headlight_glow', 80, 48, (ctx) => {
-    ctx.translate(40, 24);
-    ctx.scale(1.55, 1);
-    const light = ctx.createRadialGradient(0, 0, 1, 0, 0, 22);
-    light.addColorStop(0, 'rgba(255,255,255,0.9)');
-    light.addColorStop(0.3, 'rgba(255,255,255,0.45)');
+  return glowTexture(scene, 'fx_headlight_glow', 60, 36, (ctx) => {
+    ctx.translate(30, 18);
+    ctx.scale(1.8, 1);
+    const light = ctx.createRadialGradient(0, 0, 0, 0, 0, 15);
+    light.addColorStop(0, 'rgba(255,255,255,0.72)');
+    light.addColorStop(0.38, 'rgba(255,255,255,0.34)');
     light.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = light;
-    ctx.fillRect(-22, -22, 44, 44);
+    ctx.fillRect(-15, -15, 30, 30);
   });
 }
 
@@ -310,11 +308,10 @@ export class CarRig extends Phaser.GameObjects.Container {
     this.layers = {
       wingBase: img('car_spoiler_wing_base'),
       base: img('car_base'),
-      windowTint: img('car_glass_tint', car.windows),
-      windowReflection: img('car_glass_reflection', car.windows),
       paint: img('car_paint'),
       tone: img('car_tone'),
-      overlay: img('car_overlay_rust'),
+      windowTint: img('car_glass_tint', car.windows),
+      windowReflection: img('car_glass_reflection', car.windows),
       spoiler: img('car_spoiler_lip_paint'),
       headlight: img('car_headlight'),
       // Стоп-сигнал: горящее кольцо фонаря, при торможении.
@@ -328,7 +325,7 @@ export class CarRig extends Phaser.GameObjects.Container {
       .setAlpha(0.6)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.headlightGlow = scene.add
-      .image(car.headlight.x - AX, car.headlight.y - AY - PIVOT_Y, headlightGlowTexture(scene))
+      .image(car.headlight.x - AX - 9, car.headlight.y - AY - PIVOT_Y, headlightGlowTexture(scene))
       .setScale(1 / GLOW_K)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.setHeadlightPreview(false);
@@ -434,12 +431,9 @@ export class CarRig extends Phaser.GameObjects.Container {
     const L = this.layers;
     const paint = colorOf('paint', looks.paint);
 
+    this.#applyBodyShell(build);
     L.paint.setTint(paint);
     this.setWindowTint(looks);
-
-    const overlayKind = car.overlays[build.body];
-    L.overlay.setVisible(Boolean(overlayKind));
-    if (overlayKind) L.overlay.setTexture(`car_overlay_${overlayKind}`);
 
     const spoiler = build.spoiler ? car.spoilers[build.spoiler] : null;
     L.spoiler.setVisible(Boolean(spoiler)).setTint(paint);
@@ -447,7 +441,7 @@ export class CarRig extends Phaser.GameObjects.Container {
     L.wingBase.setVisible(Boolean(spoiler?.base));
 
     const lightColor = colorOf('headlight', looks.headlight);
-    L.headlight.setTint(lightColor);
+    this.#tintHeadlight(lightColor);
     this.beam.setTint(lightColor);
     this.headlightGlow.setTint(lightColor);
 
@@ -478,9 +472,61 @@ export class CarRig extends Phaser.GameObjects.Container {
     return this;
   }
 
+  #canvasLayer(name, source) {
+    this.canvasLayers ??= new Map();
+    if (!this.canvasLayers.has(name)) {
+      const { textures } = this.scene;
+      const key = `car_${name}_${Phaser.Utils.String.UUID()}`;
+      const canvas = textures.createCanvas(key, source.width, source.height);
+      canvas.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      this.canvasLayers.set(name, canvas);
+      this.once(Phaser.GameObjects.Events.DESTROY, () => textures.remove(key));
+    }
+    return this.canvasLayers.get(name);
+  }
+
+  #applyBodyShell(build) {
+    const body = car.bodies[build.body] ?? car.bodies.body_rusty;
+    if (this.bodyTextures === body) return;
+    this.bodyTextures = body;
+    for (const [layer, texture] of Object.entries(body)) this.layers[layer].setTexture(texture);
+  }
+
+  #tintHeadlight(color = 0xffffff) {
+    const channels = Phaser.Display.Color.IntegerToRGB(color);
+    // Нейтральная составляющая оставляет читаемые блики у насыщенных цветов.
+    const tint = Phaser.Display.Color.GetColor(
+      Math.round(71 + channels.r * 0.72),
+      Math.round(71 + channels.g * 0.72),
+      Math.round(71 + channels.b * 0.72),
+    );
+    const layer = this.layers.headlight;
+    if (this.scene.game.renderer.type !== Phaser.CANVAS) {
+      layer.setTint(tint);
+      return;
+    }
+    if (this.lensTint === tint) return;
+    this.lensTint = tint;
+    const source = this.scene.textures.get('car_headlight').getSourceImage();
+    const canvas = this.#canvasLayer('lens', source);
+    canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    const ctx = canvas.getContext();
+    ctx.clearRect(0, 0, source.width, source.height);
+    ctx.drawImage(source, 0, 0);
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = `#${tint.toString(16).padStart(6, '0')}`;
+    ctx.fillRect(0, 0, source.width, source.height);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(source, 0, 0);
+    ctx.restore();
+    canvas.refresh();
+    layer.setTexture(canvas.key);
+  }
+
   setHeadlightPreview(on) {
     this.beam.setVisible(this.night || on).setAlpha(this.night ? 0.85 : 0.62);
-    this.headlightGlow.setAlpha(this.night || on ? 0.82 : 0.28);
+    this.headlightGlow.setAlpha(this.night ? 0.57 : on ? 0.26 : 0.08);
   }
 
   deflateTire(axle) {
@@ -498,7 +544,7 @@ export class CarRig extends Phaser.GameObjects.Container {
     const width = car.size.width - x;
     const height = car.size.height - y;
     const debris = scene.add.container(x - AX, this.bodyFront.y + y - AY - PIVOT_Y);
-    for (const key of ['base', 'paint', 'tone', 'overlay', 'headlight', 'dirt']) {
+    for (const key of ['base', 'paint', 'tone', 'headlight', 'dirt']) {
       const layer = this.layers[key];
       const copy = (px, py) =>
         scene.add

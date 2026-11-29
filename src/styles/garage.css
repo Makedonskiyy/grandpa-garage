@@ -267,6 +267,25 @@
   height: 22px;
 }
 
+.gside__tabs--engine {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gside__tabs--engine .gside__tab {
+  justify-content: flex-start;
+  min-height: 58px;
+  padding-inline: 13px;
+  font-size: 19px;
+}
+
+.gside__tabs--engine .icon {
+  width: 25px;
+  height: 25px;
+  flex-shrink: 0;
+}
+
 .gside__tab:hover {
   color: var(--ui-text);
   background: var(--ui-d3);

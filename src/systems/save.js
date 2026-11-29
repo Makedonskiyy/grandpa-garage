@@ -57,10 +57,13 @@ export function saveSoon(state) {
 export function loadGame(store = storage()) {
   try {
     const raw = JSON.parse(store?.getItem(KEY) ?? 'null');
-    if (!raw || raw.v !== VERSION || typeof raw.build !== 'object') return null;
+    if (!raw || raw.v !== VERSION || !raw.build || typeof raw.build !== 'object') return null;
     const ids = new Set(parts.parts.map((p) => p.id));
-    for (const [slot, id] of Object.entries(raw.build))
-      if (id && !ids.has(id)) raw.build[slot] = null;
+    const slots = new Set(parts.slots.map((slot) => slot.id));
+    for (const [slot, id] of Object.entries(raw.build)) {
+      if (!slots.has(slot)) delete raw.build[slot];
+      else if (id && !ids.has(id)) raw.build[slot] = null;
+    }
     for (const [group, value] of Object.entries(raw.cosmetics ?? {})) {
       const known =
         group === 'windowTintStrength'
