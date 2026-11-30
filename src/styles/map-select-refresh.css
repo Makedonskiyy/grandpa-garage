@@ -31,10 +31,18 @@
 
 .map-picker .wbtn {
   flex: none;
-  min-height: 64px;
-  padding-inline: 26px;
+  height: 64px;
+  gap: 10px;
+  padding-inline: 22px;
+  border-radius: 14px;
   box-shadow: none;
   font-size: 24px;
+}
+
+.map-picker .wbtn .icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
 }
 
 .map-picker__routes {
