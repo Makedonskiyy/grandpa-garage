@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { fileURLToPath } from 'node:url';
 
 const folder = new URL('../public/assets/images/car/', import.meta.url);
-const source = fileURLToPath(new URL('palych-coupe.svg', folder));
+const source = fileURLToPath(new URL('../art/source/car/palych-coupe.svg', import.meta.url));
 const output = fileURLToPath(new URL('palych-coupe.png', folder));
 const { data, info } = await sharp(source)
   .resize({ width: 336, kernel: 'lanczos3' })

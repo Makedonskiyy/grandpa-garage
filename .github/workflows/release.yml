@@ -18,8 +18,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run build
-      - run: cd dist && zip -r ../dedov-garage-${{ github.ref_name }}.zip .
+      - run: |
+          cp LICENSE dist/
+          cd dist
+          zip -r ../dedov-garage-${{ github.ref_name }}.zip .
       - uses: softprops/action-gh-release@v2
         with:
           name: Дедов гараж ${{ github.ref_name }}
