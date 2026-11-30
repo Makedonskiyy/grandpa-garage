@@ -36,22 +36,30 @@
     "body_rusty": {
       "base": "car_base",
       "paint": "car_paint",
-      "tone": "car_tone"
+      "tone": "car_tone",
+      "dirt": "car_dirt",
+      "dust": "car_dust"
     },
     "body_restored": {
       "base": "car_body_restored_base",
       "paint": "car_body_restored_paint",
-      "tone": "car_body_restored_tone"
+      "tone": "car_body_restored_tone",
+      "dirt": "car_body_restored_dirt",
+      "dust": "car_body_restored_dust"
     },
     "body_cage": {
       "base": "car_body_cage_base",
       "paint": "car_body_cage_paint",
-      "tone": "car_body_cage_tone"
+      "tone": "car_body_cage_tone",
+      "dirt": "car_body_cage_dirt",
+      "dust": "car_body_cage_dust"
     },
     "body_light": {
       "base": "car_body_light_base",
       "paint": "car_body_light_paint",
-      "tone": "car_body_light_tone"
+      "tone": "car_body_light_tone",
+      "dirt": "car_body_light_dirt",
+      "dust": "car_body_light_dust"
     }
   },
   "spoilers": {

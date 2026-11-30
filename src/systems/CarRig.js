@@ -51,8 +51,6 @@ const IMAGES = [
   'car_glass_reflection',
   'car_headlight',
   'car_brake',
-  'car_dirt',
-  'car_dust',
   'car_bricks',
   ...CALIPERS,
   ...Object.values(car.bodies).flatMap(Object.values),
@@ -316,7 +314,7 @@ export class CarRig extends Phaser.GameObjects.Container {
       headlight: img('car_headlight'),
       // Стоп-сигнал: горящее кольцо фонаря, при торможении.
       brake: img('car_brake').setAlpha(0),
-      dirt: img('car_dirt'),
+      dirt: img(car.bodies.body_rusty.dirt),
     };
     this.beam = scene.add
       .image(car.headlight.x - AX - 6, car.headlight.y - AY - PIVOT_Y, beamTexture(scene))
@@ -391,7 +389,7 @@ export class CarRig extends Phaser.GameObjects.Container {
   /** true — брызги грязи, dust — сухая дорожная пыль. */
   setRoadDirt(dirty) {
     this.layers.dirt
-      .setTexture(dirty === 'dust' ? 'car_dust' : 'car_dirt')
+      .setTexture(dirty === 'dust' ? this.bodyTextures.dust : this.bodyTextures.dirt)
       .setVisible(Boolean(dirty));
   }
 
@@ -489,7 +487,7 @@ export class CarRig extends Phaser.GameObjects.Container {
     const body = car.bodies[build.body] ?? car.bodies.body_rusty;
     if (this.bodyTextures === body) return;
     this.bodyTextures = body;
-    for (const [layer, texture] of Object.entries(body)) this.layers[layer].setTexture(texture);
+    for (const layer of ['base', 'paint', 'tone']) this.layers[layer].setTexture(body[layer]);
   }
 
   #tintHeadlight(color = 0xffffff) {

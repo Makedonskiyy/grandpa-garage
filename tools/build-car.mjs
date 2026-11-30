@@ -1306,6 +1306,8 @@ async function main() {
       base: variant.base ?? `${key}_base`,
       paint: variant.paint ?? `${key}_paint`,
       tone: variant.tone ?? `${key}_tone`,
+      dirt: variant.lower ? `${key}_dirt` : 'car_dirt',
+      dust: variant.lower ? `${key}_dust` : 'car_dust',
     };
     bodies[id] = textures;
     const finish = await tone.png();
@@ -1319,11 +1321,11 @@ async function main() {
     await save(textures.base, await base.png());
     await save(textures.paint, await paint.png());
     await save(textures.tone, toneBuffer);
+    await save(textures.dirt, await layerDirt(mask).png());
+    await save(textures.dust, await layerDust(mask).png());
   }
   await save('car_headlight', await layerHeadlight(m).png());
   await save('car_brake', await layerBrake(m).png());
-  await save('car_dirt', await layerDirt(m).png());
-  await save('car_dust', await layerDust(m).png());
   await save('car_spoiler_lip_paint', await (await layerSpoiler('lip', 'paint', m)).png());
   await save('car_spoiler_wing_paint', await (await layerSpoiler('wing', 'paint', m)).png());
   await save('car_spoiler_wing_base', await (await layerSpoiler('wing', 'base', m)).png());
@@ -1428,7 +1430,7 @@ async function preview(files, windowRegion, bodies) {
     if (v.spoiler === 'lip') add(await tint(files.car_spoiler_lip_paint, v.paint));
     if (v.spoiler === 'wing') add(await tint(files.car_spoiler_wing_paint, v.paint));
     add(await tint(files.car_headlight, '#ffe8b0'));
-    if (v.dirt) add(files.car_dirt);
+    if (v.dirt) add(files[v.dirt === 'dust' ? body.dust : body.dirt]);
     return sharp({ create: { width: W, height: H, channels: 4, background: bg } })
       .composite(layers)
       .png()

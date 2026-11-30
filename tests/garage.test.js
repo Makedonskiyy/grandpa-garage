@@ -22,6 +22,8 @@ describe('детали ↔ спрайты машины', () => {
         base: expect.any(String),
         paint: expect.any(String),
         tone: expect.any(String),
+        dirt: expect.any(String),
+        dust: expect.any(String),
       });
     }
     for (const p of parts.parts.filter((x) => x.slot === 'spoiler')) {
