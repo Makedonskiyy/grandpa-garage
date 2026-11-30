@@ -19,8 +19,6 @@ export function createTireVoice(context, destination, tire) {
   roll.type = 'lowpass';
   const scrape = context.createBiquadFilter();
   scrape.type = 'bandpass';
-  const squeal = context.createOscillator();
-  squeal.type = 'triangle';
   function channel(source) {
     const gain = context.createGain();
     gain.gain.value = 0;
@@ -37,9 +35,7 @@ export function createTireVoice(context, destination, tire) {
   const braking = channel(rubber);
   const rolling = channel(roll);
   const scraping = channel(scrape);
-  const skidding = channel(squeal);
   noise.start();
-  squeal.start();
   let stopped = false;
   return {
     update(run, input, surface) {
@@ -60,27 +56,15 @@ export function createTireVoice(context, destination, tire) {
       tune(noise.playbackRate, (0.5 + speed + strain * 0.3) * pitch);
       tune(rubber.frequency, (380 + 480 * speed + 160 * lock) * Math.sqrt(pitch));
       tune(braking.gain, loose ? 0 : live * speed * roughness * (0.04 * input.brake + 0.53 * lock));
-      tune(squeal.frequency, (540 + 240 * speed + 160 * asphaltSlip) * pitch);
       tune(rolling.gain, live * speed * roughness * (loose ? 0.29 : 0.13));
-      tune(scraping.gain, live * roughness * (asphaltSlip * 0.3 + strain * 0.55));
-      tune(skidding.gain, loose ? 0 : live * asphaltSlip * asphaltSlip * 0.085);
+      const skidNoise = loose ? 0 : asphaltSlip * asphaltSlip * 0.085;
+      tune(scraping.gain, live * roughness * (asphaltSlip * 0.3 + strain * 0.55 + skidNoise));
     },
     stop() {
       if (stopped) return;
       stopped = true;
       noise.stop();
-      squeal.stop();
-      for (const node of [
-        noise,
-        squeal,
-        roll,
-        scrape,
-        rubber,
-        braking,
-        rolling,
-        scraping,
-        skidding,
-      ])
+      for (const node of [noise, roll, scrape, rubber, braking, rolling, scraping])
         node.disconnect();
     },
   };

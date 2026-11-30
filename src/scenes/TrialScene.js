@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BaseScene } from './BaseScene.js';
-import { SCENES, MUSIC, SFX, AMB, WORLD } from '../config/constants.js';
+import { SCENES, MUSIC, SFX, WORLD } from '../config/constants.js';
 import { buildCar } from '../systems/buildCar.js';
 import { getTest } from '../systems/simulate.js';
 import { createRun, stepRun, greenLight, runBot, summarize, segmentAt } from '../systems/drive.js';
@@ -60,8 +60,7 @@ export class TrialScene extends BaseScene {
     // Карта из выбора в гараже: грунтовка, автодром или бесконечная объездная.
     this.test = getTest(gameState.trialMap ?? 'trial');
     this.theme = this.test.mode;
-    this.ambience = { free: AMB.BYPASS, track: AMB.TOWN }[this.theme] ?? AMB.ROAD;
-    audio.playAmbience(this.ambience);
+    audio.playAmbience(null);
     this.loop = Boolean(this.test.track.loop);
     const auto = getSettings().gearbox === 'auto';
     this.run = createRun(this.test.id, gameState.build, { condition: gameState.car, auto });

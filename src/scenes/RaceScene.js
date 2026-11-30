@@ -3,7 +3,7 @@ import { TireFx } from '../systems/TireFx.js';
 import config from '../../data/config.json';
 import car from '../../data/car.json';
 import { BaseScene } from './BaseScene.js';
-import { SCENES, MUSIC, SFX, AMB } from '../config/constants.js';
+import { SCENES, MUSIC, SFX } from '../config/constants.js';
 import { buildCar } from '../systems/buildCar.js';
 import { garageExit } from '../ui/GarageExit.js';
 import { buildRivalCar } from '../systems/palychCar.js';
@@ -47,8 +47,7 @@ export class RaceScene extends BaseScene {
   async create(data = {}) {
     this.enter({ steadyCamera: true });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, stopVoice);
-    this.ambience = AMB.NIGHT;
-    audio.playAmbience(this.ambience);
+    audio.playAmbience(null);
 
     this.test = getTest('race');
     const auto = getSettings().gearbox === 'auto';
