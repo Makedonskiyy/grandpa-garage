@@ -4,8 +4,8 @@
  *
  * Порядок слоёв снизу вверх:
  *   тень → неон → ниши колёс → колёса (шина + диск) / кирпичи → стойки крыла →
- *   основа → тонировка и отражения → краска → оттенки →
- *   накладка кузова → спойлер → фара → грязь → свет фар (ночь).
+ *   основа → краска и оттенки → тонировка и отражения →
+ *   спойлер → фара → грязь → свет фар (ночь).
  * Кузов (всё, кроме тени и колёс) качается на подвеске; колёса стоят на земле и крутятся.
  *
  * Точка (0, 0) контейнера — земля под серединой машины.
@@ -400,38 +400,29 @@ export class CarRig extends Phaser.GameObjects.Container {
     const layer = this.layers.windowTint;
     layer.setVisible(strength > 0);
     if (strength <= 0) return;
-    const color = colorOf('windowTint', looks.windowTint ?? cosmetics.defaults.windowTint);
+    const color = colorOf('windowTint', looks.windowTint ?? cosmetics.defaults.windowTint) ?? 0;
     const { r, g, b } = Phaser.Display.Color.IntegerToRGB(color);
-    // Плёнка поглощает свет, сохраняя перепады яркости исходного стекла.
-    const amount = strength / 100;
-    const [red, green, blue] = [r, g, b].map((channel) =>
-      Math.round(255 - amount * (255 - (50 + channel * 0.55))),
-    );
+    const [red, green, blue] = [r, g, b].map((channel) => Math.round(channel * 0.48));
     const filter = (red << 16) | (green << 8) | blue;
-    this.#tintCanvasGlass(filter);
+    layer.setAlpha((strength / 100) * 0.94);
+    if (this.scene.game.renderer.type === Phaser.CANVAS) this.#tintCanvasGlass(filter);
+    else layer.setTint(filter);
   }
 
   #tintCanvasGlass(color) {
-    const baseKey = this.bodyTextures.base;
-    if (this.windowTintColor === color && this.windowTintBase === baseKey) return;
+    if (this.windowTintColor === color) return;
     this.windowTintColor = color;
-    this.windowTintBase = baseKey;
     const { textures } = this.scene;
     const mask = textures.get('car_glass_tint').getSourceImage();
-    const base = textures.get(baseKey).getSourceImage();
     const canvas = this.#canvasLayer('window_tint', mask);
     const ctx = canvas.getContext();
     const { width, height } = mask;
-    const x = Math.round(car.windows.x * DENSITY);
-    const y = Math.round(car.windows.y * DENSITY);
     ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(base, x, y, width, height, 0, 0, width, height);
+    ctx.drawImage(mask, 0, 0);
     ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalCompositeOperation = 'source-in';
     ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
     ctx.fillRect(0, 0, width, height);
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(mask, 0, 0);
     ctx.restore();
     canvas.refresh();
     this.layers.windowTint.setTexture(canvas.key);

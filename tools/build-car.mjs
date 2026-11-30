@@ -67,14 +67,8 @@ const C = {
   wellHi: '#15161a',
   trim: '#16171b',
   trimHi: '#2c2f36',
-  glassTop: '#3c4758',
-  glassMid: '#262d3a',
-  glassLow: '#1a1f28',
-  glassDeep: '#12151b',
   glassStreak: '#4d5a6e',
   glassShine: '#7e8ca2',
-  windTop: '#5a6880',
-  windLow: '#323b4b',
   lensGlare: '#eef3f8',
   lensHi: '#c9d3de',
   chrome: '#9aa3ad',
@@ -586,8 +580,7 @@ function drawBody(m, clean = false) {
       if (y < 196 && seam(x, y) && m.paint.at(x, y) && inPaint(x, y + 1) && !seam(x, y + 1))
         paint.set(x, y + 1, gray(brighter(paint.value(x, y + 1))));
 
-  // 5. Основа: стёкла, рамки, оптика, пластик.
-  drawGlass(base, m);
+  // 5. Основа: рамки стёкол, оптика, пластик. Проёмы остаются прозрачными.
   drawLights(base, m);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -611,7 +604,9 @@ function drawBody(m, clean = false) {
       else paint.clear(x, y);
     }
   for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) if (m.side.edge(x, y) && !m.dark.at(x, y)) base.set(x, y, C.frame);
+    for (let x = 0; x < W; x++)
+      if (m.glass.at(x, y) && !windowOpening(m, x, y) && !m.dark.at(x, y) && !m.body.edge(x, y))
+        base.set(x, y, C.frame);
 
   drawMirror(paint, m, top);
   drawTone(tone, paint, m, top);
@@ -629,27 +624,22 @@ function drawMirror(paint, m) {
     }
 }
 
-function glassColor(m, x, y) {
-  if (m.lines.at(x, y)) return C.frame;
-  if (m.rear.at(x, y)) return m.rear.at(x, y - 2) ? C.glassMid : C.windTop;
-  if (m.wind.at(x, y)) return m.wind.at(x - 2, y - 2) ? C.windLow : C.windTop;
-  return y <= 60 ? C.glassTop : y <= 72 ? C.glassMid : y <= 96 ? C.glassLow : C.glassDeep;
-}
-
-function drawGlass(base, m) {
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      if (m.glass.at(x, y)) base.set(x, y, glassColor(m, x, y));
-    }
+function windowOpening(m, x, y) {
+  return (
+    m.glass.at(x, y) &&
+    !m.glass.edge(x, y) &&
+    !m.dark.at(x, y) &&
+    !m.lines.at(x, y) &&
+    m.body.at(x, y) &&
+    !m.body.edge(x, y)
+  );
 }
 
 function windowLayers(m) {
   const tint = new Pix();
   const reflection = new Pix();
-  const inside = (pane, x, y) =>
-    pane.at(x, y) && !m.dark.at(x, y) && m.body.at(x, y) && !m.body.edge(x, y);
-  const onDoor = (x, y) => inside(m.door, x, y);
-  const onQuarter = (x, y) => inside(m.quarter, x, y);
+  const onDoor = (x, y) => m.door.at(x, y) && windowOpening(m, x, y);
+  const onQuarter = (x, y) => m.quarter.at(x, y) && windowOpening(m, x, y);
 
   let minX = W;
   let minY = H;
@@ -657,8 +647,8 @@ function windowLayers(m) {
   let maxY = 0;
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      if (!inside(m.glass, x, y)) continue;
-      if (!m.lines.at(x, y)) tint.set(x, y, '#ffffff');
+      if (!windowOpening(m, x, y)) continue;
+      tint.set(x, y, '#ffffff');
       minX = Math.min(minX, x);
       minY = Math.min(minY, y);
       maxX = Math.max(maxX, x);
@@ -948,7 +938,7 @@ function layerOverlay(kind, m) {
     return p;
   }
   if (kind === 'cage') {
-    const on = (x, y) => m.side.at(x, y) && !m.side.edge(x, y);
+    const on = (x, y) => m.side.at(x, y) && windowOpening(m, x, y);
     const bar = (a, b) => {
       for (const k of [0, 1]) p.line(a[0] + k, a[1], b[0] + k, b[1], C.metal, on);
       p.line(a[0] + 2, a[1], b[0] + 2, b[1], C.metalHi, on);
@@ -964,7 +954,6 @@ function layerOverlay(kind, m) {
       for (let x = 0; x < W; x++) {
         if (m.hood.at(x, y) && m.paint.at(x, y) && !m.body.edge(x, y))
           p.set(x, y, ((x >> 1) + (y >> 1)) % 2 ? '#24252a' : (x >> 2) % 2 ? '#34363c' : '#2c2e33');
-        if (m.quarter.at(x, y) && !m.quarter.edge(x, y)) p.set(x, y, '#0b0e14');
       }
     return p;
   }

@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 import parts from '../data/parts.json';
 import car from '../data/car.json';
 import strings from '../data/strings.json';
@@ -7,6 +9,34 @@ import { buildRating } from '../src/systems/drive.js';
 import { FRESH_CONDITION } from '../src/systems/simulate.js';
 
 describe('детали ↔ спрайты машины', () => {
+  it('через проёмы всех кузовов видно фон без тонировки', async () => {
+    const sprite = (key) =>
+      sharp(fileURLToPath(new URL(`../public/assets/images/car/${key}.png`, import.meta.url)));
+    const { data: mask, info } = await sprite('car_glass_tint')
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const region = {
+      left: Math.round(car.windows.x * car.density),
+      top: Math.round(car.windows.y * car.density),
+      width: info.width,
+      height: info.height,
+    };
+    const apertures = [];
+    for (let i = 3; i < mask.length; i += 4) if (mask[i]) apertures.push(i);
+    expect(apertures.length).toBeGreaterThan(10000);
+
+    for (const [id, { base, paint, tone }] of Object.entries(car.bodies)) {
+      for (const key of [base, paint, tone]) {
+        const pixels = await sprite(key).extract(region).ensureAlpha().raw().toBuffer();
+        const covered = apertures.filter((i) => pixels[i]).length;
+        // В окнах каркасного кузова видны только тонкие трубы каркаса.
+        const allowed = id === 'body_cage' && key === tone ? apertures.length * 0.03 : 0;
+        expect(covered, key).toBeLessThanOrEqual(allowed);
+      }
+    }
+  });
+
   it('у каждой шины и диска есть свой лист колеса', () => {
     for (const p of parts.parts.filter((x) => x.slot === 'tires')) {
       expect(car.tires, p.id).toContain(p.sprite);
