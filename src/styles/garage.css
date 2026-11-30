@@ -756,9 +756,9 @@
 .svc {
   position: relative;
   display: grid;
-  grid-template-columns: 64px 1fr auto;
-  align-items: center;
-  gap: 16px;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px 14px;
   padding: 14px 16px 14px 14px;
   border-radius: 16px;
   background: var(--ui-d2);
@@ -769,8 +769,8 @@
 .svc__icon {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
+  width: 54px;
+  height: 54px;
   border-radius: 14px;
   color: var(--ui-accent);
   background: var(--ui-d0);
@@ -781,8 +781,8 @@
 }
 
 .svc__icon .icon {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 
 .svc__body {
@@ -799,6 +799,16 @@
   font-size: 16px;
   line-height: 1.35;
   color: var(--ui-text-2);
+  overflow-wrap: anywhere;
+}
+
+.svc > :is(.svc__btn, .gcard__tag) {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.svc.is-done {
+  align-items: center;
 }
 
 .svc__btn {
