@@ -14,6 +14,8 @@ import {
 } from '../systems/settings.js';
 import { canFullscreen } from '../systems/scale.js';
 import { t } from '../systems/strings.js';
+import { SFX } from '../config/constants.js';
+import { audio } from '../systems/AudioManager.js';
 
 /**
  * Строка настройки: подпись (и пояснение) слева, контрол справа;
@@ -33,6 +35,19 @@ const section = (title, rows) =>
     el('h3', { class: 'modal__section', text: title }),
     ...rows,
   ]);
+
+const volumeRow = (key, value, sample) => {
+  const label = t(`settings.${key}`);
+  return row(
+    label,
+    slider(value, (v) => updateSettings({ [key]: v }), {
+      label,
+      step: 1,
+      suffix: '%',
+      onCommit: sample ? () => audio.playSfx(sample) : undefined,
+    }),
+  );
+};
 
 export function openSettings() {
   return openModal(
@@ -70,20 +85,9 @@ export function openSettings() {
         ),
       ];
       const sound = [
-        row(
-          t('settings.music'),
-          slider(s.music, (v) => updateSettings({ music: v }), { label: t('settings.music') }),
-        ),
-        row(
-          t('settings.sfx'),
-          slider(s.sfx, (v) => updateSettings({ sfx: v }), { label: t('settings.sfx') }),
-        ),
-        row(
-          t('settings.shiftVolume'),
-          slider(s.shiftVolume, (v) => updateSettings({ shiftVolume: v }), {
-            label: t('settings.shiftVolume'),
-          }),
-        ),
+        volumeRow('music', s.music),
+        volumeRow('sfx', s.sfx, SFX.CLICK),
+        volumeRow('shiftVolume', s.shiftVolume, SFX.SHIFT),
         row(
           t('settings.mute'),
           toggle(s.muted, (v) => updateSettings({ muted: v }), { label: t('settings.mute') }),
@@ -128,6 +132,6 @@ export function openSettings() {
         ]),
       ];
     },
-    { id: 'settings', title: t('settings.title') },
+    { id: 'settings', title: t('settings.title'), size: 'lg' },
   );
 }

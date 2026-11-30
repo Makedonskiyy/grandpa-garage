@@ -41,7 +41,7 @@ class AudioManager {
     this.musicKey = null;
     this.amb = null;
     this.ambKey = null;
-    this.fades = new Set();
+    this.fades = new Map();
     this.warned = new Set();
     this.lastClick = -1;
   }
@@ -62,8 +62,11 @@ class AudioManager {
       }
     };
     document.addEventListener('click', click, true);
-    game.events.once('destroy', () => document.removeEventListener('click', click, true));
-    onSettingsChange(() => this.applyVolume());
+    const unsubscribe = onSettingsChange(() => this.applyVolume());
+    game.events.once('destroy', () => {
+      document.removeEventListener('click', click, true);
+      unsubscribe();
+    });
     game.events.on('step', (_time, delta) => this.#tickFades(delta));
   }
 
@@ -79,20 +82,20 @@ class AudioManager {
   playMusic(key) {
     if (!this.game || this.musicKey === key) return;
     const old = this.music;
+    if (old) this.#fade(old, 'music', this.musicKey, 0, () => old.destroy());
     this.musicKey = key;
     this.music = null;
-    if (old) this.#fade(old, 0, () => old.destroy());
     if (!this.#has(key)) return;
     this.music = this.game.sound.add(key, { loop: MUSIC_LOOPS[key] ?? true, volume: 0 });
     this.music.setVolume(0);
     this.music.play();
-    this.#fade(this.music, effectiveVolume('music') * (BASE[key] ?? 1));
+    this.#fade(this.music, 'music', key, 1);
   }
 
   stopMusic() {
     if (this.music) {
       const m = this.music;
-      this.#fade(m, 0, () => m.destroy());
+      this.#fade(m, 'music', this.musicKey, 0, () => m.destroy());
     }
     this.music = null;
     this.musicKey = null;
@@ -102,14 +105,14 @@ class AudioManager {
   playAmbience(key) {
     if (!this.game || this.ambKey === key) return;
     const old = this.amb;
+    if (old) this.#fade(old, 'sfx', this.ambKey, 0, () => old.destroy());
     this.ambKey = key;
     this.amb = null;
-    if (old) this.#fade(old, 0, () => old.destroy());
     if (!key || !this.#has(key)) return;
     this.amb = this.game.sound.add(key, { loop: true, volume: 0 });
     this.amb.setVolume(0);
     this.amb.play();
-    this.#fade(this.amb, effectiveVolume('sfx') * (BASE[key] ?? 1));
+    this.#fade(this.amb, 'sfx', key, 1);
   }
 
   playSfx(key, extra = {}) {
@@ -156,22 +159,30 @@ class AudioManager {
   }
 
   applyVolume() {
-    if (this.music) this.music.setVolume(effectiveVolume('music') * (BASE[this.musicKey] ?? 1));
-    if (this.amb) this.amb.setVolume(effectiveVolume('sfx') * (BASE[this.ambKey] ?? 1));
+    if (this.music && !this.fades.has(this.music))
+      this.music.setVolume(effectiveVolume('music') * (BASE[this.musicKey] ?? 1));
+    if (this.amb && !this.fades.has(this.amb))
+      this.amb.setVolume(effectiveVolume('sfx') * (BASE[this.ambKey] ?? 1));
+    for (const fade of this.fades.values()) this.#applyFade(fade);
   }
 
-  #fade(sound, to, onDone) {
-    const from = sound.volume;
-    this.fades.add({ sound, from, to, t: 0, onDone });
+  #fade(sound, channel, key, to, onDone) {
+    const from = this.fades.get(sound)?.gain ?? 1 - to;
+    this.fades.set(sound, { sound, channel, key, from, to, gain: from, t: 0, onDone });
+  }
+
+  #applyFade(fade) {
+    fade.sound.setVolume(fade.gain * effectiveVolume(fade.channel) * (BASE[fade.key] ?? 1));
   }
 
   #tickFades(delta) {
     const dur = config.audio.musicCrossfadeMs;
-    for (const f of this.fades) {
+    for (const f of this.fades.values()) {
       f.t = Math.min(1, f.t + delta / dur);
-      f.sound.setVolume(f.from + (f.to - f.from) * f.t);
+      f.gain = f.from + (f.to - f.from) * f.t;
+      this.#applyFade(f);
       if (f.t >= 1) {
-        this.fades.delete(f);
+        this.fades.delete(f.sound);
         f.onDone?.();
       }
     }

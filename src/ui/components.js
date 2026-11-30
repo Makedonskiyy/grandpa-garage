@@ -83,21 +83,26 @@ export function toggle(checked, onChange, { label } = {}) {
 }
 
 /** Ползунок 0…100 со значением справа; пройденная часть — цветом ушанки. */
-export function slider(value, onChange, { label, suffix = '' } = {}) {
+export function slider(value, onChange, { label, suffix = '', step = 5, onCommit } = {}) {
   const out = el('span', { class: 'slider__value', text: `${value}${suffix}` });
   const input = el('input', {
     class: 'slider__input',
     type: 'range',
     min: 0,
     max: 100,
-    step: 5,
+    step,
     value,
     'aria-label': label,
   });
-  const paint = () => input.style.setProperty('--fill', `${input.value}%`);
+  if (onCommit) input.addEventListener('change', () => onCommit(Number(input.value)));
+  // Центр бегунка движется между отступами по 16 px от краёв дорожки.
+  const paint = () => {
+    const value = Number(input.value);
+    out.textContent = `${value}${suffix}`;
+    input.style.setProperty('--fill', `calc(${value}% + ${16 - value * 0.32}px)`);
+  };
   paint();
   input.addEventListener('input', () => {
-    out.textContent = `${input.value}${suffix}`;
     paint();
     onChange(Number(input.value));
   });
