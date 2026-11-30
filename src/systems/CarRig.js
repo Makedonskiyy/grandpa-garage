@@ -59,12 +59,13 @@ const IMAGES = [
 
 /** Ставит все слои машины в очередь загрузчика (вызывается в BootScene). */
 export function preloadCar(scene) {
-  for (const key of new Set(IMAGES)) scene.load.image(key, `${PATH}${key}.png`);
+  const url = (key) => `${PATH}${key}.png?v=${car.textureRevision}`;
+  for (const key of new Set(IMAGES)) scene.load.image(key, url(key));
   const frame = {
     frameWidth: car.wheelFrame.width * DENSITY,
     frameHeight: car.wheelFrame.height * DENSITY,
   };
-  for (const key of WHEEL_SHEETS) scene.load.spritesheet(key, `${PATH}${key}.png`, frame);
+  for (const key of WHEEL_SHEETS) scene.load.spritesheet(key, url(key), frame);
   // Детальные текстуры сглаживаем при уменьшении: при любом размере окна машина остаётся
   // чёткой, а пиксельные фоны вокруг — крупными (у них остаётся фильтр NEAREST).
   scene.load.once(Phaser.Loader.Events.COMPLETE, () => {

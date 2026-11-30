@@ -25,6 +25,7 @@
  *   npm run car -- --preview — плюс превью art/preview/car.png и собранный PNG car-r34.png
  */
 import sharp from 'sharp';
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
@@ -1327,6 +1328,10 @@ async function main() {
     $comment:
       'Сгенерировано tools/build-car.mjs (npm run car) — не править руками. Координаты в единицах мира; текстуры в density раз крупнее. Рисунок — сетка 864×288 по чертежу R34 (точка = пиксель текстуры).',
     density: DENSITY,
+    textureRevision: createHash('sha256')
+      .update(Buffer.concat(Object.values(files)))
+      .digest('hex')
+      .slice(0, 12),
     size: WORLD,
     anchor: { x: WORLD.width / 2, y: toWorldY(GROUND) },
     windows: { x: region.left / DENSITY, y: region.top / DENSITY },
