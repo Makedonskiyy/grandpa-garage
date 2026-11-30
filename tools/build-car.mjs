@@ -395,7 +395,8 @@ const DOOR_LINE = X2([
   [220, 92.2],
   [296, 94],
 ]);
-const DUCKTAIL = 'M34 98 L34 89 Q34 85 40 85 Q52 86 69 89 L113 94 L112 98 Q70 97 34 98Z';
+// Низкий лип повторяет крышку багажника и сходит в неё перед задним стеклом.
+const TRUNK_LIP = 'M46 99 Q47 94 54 92 Q62 89 75 89 Q103 90 126 95 L126 96 Q89 93 57 96 L51 99Z';
 
 const BODIES = {
   body_rusty: { base: 'car_base', paint: 'car_paint', tone: 'car_tone', style: 'rust' },
@@ -993,7 +994,7 @@ function shadeShape(p, mk, v) {
 async function layerSpoiler(kind, part, m) {
   const p = new Pix();
   if (kind === 'lip') {
-    shadeShape(p, await maskFromPath(DUCKTAIL), 0.9);
+    shadeShape(p, await maskFromPath(TRUNK_LIP), 0.9);
     return p;
   }
   // Штатное крыло GT-R — с чертежа (класс wing в карте деталей).
