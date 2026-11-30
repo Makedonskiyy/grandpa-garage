@@ -397,33 +397,44 @@ export class CarRig extends Phaser.GameObjects.Container {
 
   setWindowTint(looks) {
     const strength = looks.windowTintStrength ?? cosmetics.defaultWindowTintStrength;
-    const color = colorOf('windowTint', looks.windowTint);
-    this.layers.windowTint.setAlpha(strength / 100);
-    if (this.scene.game.renderer.type === Phaser.CANVAS) this.#tintCanvasGlass(color);
-    else this.layers.windowTint.setTint(color);
+    const layer = this.layers.windowTint;
+    layer.setVisible(strength > 0);
+    if (strength <= 0) return;
+    const color = colorOf('windowTint', looks.windowTint ?? cosmetics.defaults.windowTint);
+    const { r, g, b } = Phaser.Display.Color.IntegerToRGB(color);
+    // Плёнка поглощает свет, сохраняя перепады яркости исходного стекла.
+    const amount = strength / 100;
+    const [red, green, blue] = [r, g, b].map((channel) =>
+      Math.round(255 - amount * (255 - (50 + channel * 0.55))),
+    );
+    const filter = (red << 16) | (green << 8) | blue;
+    this.#tintCanvasGlass(filter);
   }
 
   #tintCanvasGlass(color) {
-    if (this.windowTintColor === color) return;
+    const baseKey = this.bodyTextures.base;
+    if (this.windowTintColor === color && this.windowTintBase === baseKey) return;
     this.windowTintColor = color;
+    this.windowTintBase = baseKey;
     const { textures } = this.scene;
-    const source = textures.get('car_glass_tint').getSourceImage();
-    if (!this.windowTintCanvas) {
-      const key = `window_tint_${Phaser.Utils.String.UUID()}`;
-      this.windowTintCanvas = textures.createCanvas(key, source.width, source.height);
-      this.layers.windowTint.setTexture(key);
-      this.once(Phaser.GameObjects.Events.DESTROY, () => textures.remove(key));
-    }
-    const ctx = this.windowTintCanvas.getContext();
-    ctx.clearRect(0, 0, source.width, source.height);
-    ctx.drawImage(source, 0, 0);
+    const mask = textures.get('car_glass_tint').getSourceImage();
+    const base = textures.get(baseKey).getSourceImage();
+    const canvas = this.#canvasLayer('window_tint', mask);
+    const ctx = canvas.getContext();
+    const { width, height } = mask;
+    const x = Math.round(car.windows.x * DENSITY);
+    const y = Math.round(car.windows.y * DENSITY);
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(base, x, y, width, height, 0, 0, width, height);
     ctx.save();
-    ctx.globalCompositeOperation = 'source-atop';
-    const { r, g, b } = Phaser.Display.Color.IntegerToRGB(color);
-    const rgb = [r, g, b].map((channel) => Math.round((channel * 119) / 255));
-    ctx.fillStyle = `rgb(${rgb.join(',')})`;
-    ctx.fillRect(0, 0, source.width, source.height);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(mask, 0, 0);
     ctx.restore();
+    canvas.refresh();
+    this.layers.windowTint.setTexture(canvas.key);
   }
 
   /** Применяет сборку, внешний вид и грязь — без пересоздания объектов. */

@@ -629,26 +629,18 @@ function drawMirror(paint, m) {
     }
 }
 
+function glassColor(m, x, y) {
+  if (m.lines.at(x, y)) return C.frame;
+  if (m.rear.at(x, y)) return m.rear.at(x, y - 2) ? C.glassMid : C.windTop;
+  if (m.wind.at(x, y)) return m.wind.at(x - 2, y - 2) ? C.windLow : C.windTop;
+  return y <= 60 ? C.glassTop : y <= 72 ? C.glassMid : y <= 96 ? C.glassLow : C.glassDeep;
+}
+
 function drawGlass(base, m) {
-  const side = (y) =>
-    y <= 60 ? C.glassTop : y <= 72 ? C.glassMid : y <= 96 ? C.glassLow : C.glassDeep;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
-      if (m.side.at(x, y)) base.set(x, y, side(y));
-      if (m.wind.at(x, y)) base.set(x, y, m.wind.at(x - 2, y - 2) ? C.windLow : C.windTop);
-      if (m.rear.at(x, y)) base.set(x, y, m.rear.at(x, y - 2) ? C.glassMid : C.windTop);
+      if (m.glass.at(x, y)) base.set(x, y, glassColor(m, x, y));
     }
-  const onDoor = (x, y) => m.door.at(x, y) && !m.door.edge(x, y);
-  // Сиденье в салоне — тёмный силуэт по контуру с чертежа.
-  for (let y = 68; y < 120; y++)
-    for (let x = 368; x <= 398; x++) {
-      const head = y <= 82 && Math.hypot(x - 382, y - 75) <= 8;
-      const back = y > 82 && x >= 372 && x <= 396 - Math.max(0, (y - 100) * 0.3);
-      if ((head || back) && onDoor(x, y)) base.set(x, y, C.glassDeep);
-    }
-  // Линии чертежа на стёклах (уплотнители) — тёмные.
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) if (m.lines.at(x, y) && m.glass.at(x, y)) base.set(x, y, C.frame);
 }
 
 function windowLayers(m) {
@@ -666,7 +658,7 @@ function windowLayers(m) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       if (!inside(m.glass, x, y)) continue;
-      tint.set(x, y, '#777777');
+      if (!m.lines.at(x, y)) tint.set(x, y, '#ffffff');
       minX = Math.min(minX, x);
       minY = Math.min(minY, y);
       maxX = Math.max(maxX, x);
