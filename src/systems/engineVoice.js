@@ -1,3 +1,5 @@
+import { backfireSample, createBackfireTrigger } from './exhaustBackfire.js';
+
 // A four-stroke inline six fires three times per crank revolution.
 export function createEngineVoice(context, destination, build = {}) {
   const turbo = build.engine === 'engine_turbo';
@@ -46,7 +48,6 @@ export function createEngineVoice(context, destination, build = {}) {
     context.createPeriodicWave(new Float32Array(harmonics.length), harmonics),
   );
   const crank = oscillator('triangle', 0, filter);
-  const whistle = turbo ? oscillator('sine', 0, output) : null;
   const cut = oscillator('sine', 0, ignition.gain);
   cut.osc.frequency.value = chip ? 12 : 8;
   const exhaustResonance = oscillator('sine', 0, filter);
@@ -65,8 +66,8 @@ export function createEngineVoice(context, destination, build = {}) {
   intake.connect(air);
   air.connect(output);
   hiss.start();
-  let boost = 0;
-  let lastTime = context.currentTime;
+  const triggerBackfire = createBackfireTrigger();
+  let backfire;
   let stopped = false;
   return {
     update(run, input = {}) {
@@ -102,12 +103,24 @@ export function createEngineVoice(context, destination, build = {}) {
       set(intake.frequency, 360 + rev * (620 + induction * 450));
       set(air.gain, 0.006 + load * (0.024 + induction * 0.09), 0.09);
       set(output.gain, (0.13 + load * 0.16 + overrun * 0.045) * (1 + pipe * 0.18));
-      if (whistle) {
-        const demand = Math.min(1, Math.max(0, (rpm - 2500) / 3600)) * load;
-        boost += (demand - boost) * (1 - Math.exp(-(now - lastTime) / 0.25));
-        lastTime = now;
-        set(whistle.osc.frequency, 760 + boost * 920, 0.14);
-        set(whistle.level.gain, boost * 0.048, 0.12);
+      if (triggerBackfire(run, gas)) {
+        if (!backfire) {
+          const sample = backfireSample(context.sampleRate);
+          backfire = context.createBuffer(1, sample.length, context.sampleRate);
+          backfire.copyToChannel(sample, 0);
+        }
+        const pop = context.createBufferSource();
+        const level = context.createGain();
+        pop.buffer = backfire;
+        pop.playbackRate.value = 0.9 + rev * 0.12;
+        level.gain.value = 0.17 + 0.13 * pipe;
+        pop.connect(level);
+        level.connect(destination);
+        pop.onended = () => {
+          pop.disconnect();
+          level.disconnect();
+        };
+        pop.start();
       }
     },
     stop() {

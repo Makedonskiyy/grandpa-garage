@@ -89,7 +89,7 @@ export class DriveHud {
     this.render();
   }
 
-  /** Щелчок коробки; на каждом третьем переключении — выстрел в выхлоп. */
+  /** Щелчок коробки при ручном переключении. */
   static shiftSound() {
     audio.playSfx(SFX.SHIFT);
   }
