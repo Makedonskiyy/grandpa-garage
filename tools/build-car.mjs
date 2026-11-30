@@ -581,7 +581,7 @@ function drawBody(m, clean = false) {
       if (y < 196 && seam(x, y) && m.paint.at(x, y) && inPaint(x, y + 1) && !seam(x, y + 1))
         paint.set(x, y + 1, gray(brighter(paint.value(x, y + 1))));
 
-  // 5. Основа: рамки стёкол, оптика, пластик. Проёмы остаются прозрачными.
+  // 5. Основа: стёкла, рамки, оптика и пластик.
   drawLights(base, m);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -605,9 +605,11 @@ function drawBody(m, clean = false) {
       else paint.clear(x, y);
     }
   for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++)
-      if (m.glass.at(x, y) && !windowOpening(m, x, y) && !m.dark.at(x, y) && !m.body.edge(x, y))
-        base.set(x, y, C.frame);
+    for (let x = 0; x < W; x++) {
+      if (!m.glass.at(x, y) || m.dark.at(x, y) || m.body.edge(x, y)) continue;
+      if (windowOpening(m, x, y)) base.set(x, y, '#151b23', 191);
+      else base.set(x, y, C.frame);
+    }
 
   drawMirror(paint, m, top);
   drawTone(tone, paint, m, top);

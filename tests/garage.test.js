@@ -9,7 +9,7 @@ import { buildRating } from '../src/systems/drive.js';
 import { FRESH_CONDITION } from '../src/systems/simulate.js';
 
 describe('детали ↔ спрайты машины', () => {
-  it('через проёмы всех кузовов видно фон без тонировки', async () => {
+  it('под тонировкой все проёмы закрыты стеклом с непрозрачностью 75%', async () => {
     const sprite = (key) =>
       sharp(fileURLToPath(new URL(`../public/assets/images/car/${key}.png`, import.meta.url)));
     const { data: mask, info } = await sprite('car_glass_tint')
@@ -27,7 +27,9 @@ describe('детали ↔ спрайты машины', () => {
     expect(apertures.length).toBeGreaterThan(10000);
 
     for (const [id, { base, paint, tone }] of Object.entries(car.bodies)) {
-      for (const key of [base, paint, tone]) {
+      const glass = await sprite(base).extract(region).ensureAlpha().raw().toBuffer();
+      expect(new Set(apertures.map((i) => glass[i])), base).toEqual(new Set([191]));
+      for (const key of [paint, tone]) {
         const pixels = await sprite(key).extract(region).ensureAlpha().raw().toBuffer();
         const covered = apertures.filter((i) => pixels[i]).length;
         // В окнах каркасного кузова видны только тонкие трубы каркаса.

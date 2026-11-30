@@ -405,7 +405,8 @@ export class CarRig extends Phaser.GameObjects.Container {
     const { r, g, b } = Phaser.Display.Color.IntegerToRGB(color);
     const [red, green, blue] = [r, g, b].map((channel) => Math.round(channel * 0.48));
     const filter = (red << 16) | (green << 8) | blue;
-    layer.setAlpha((strength / 100) * 0.94);
+    // Основа в спрайте уже поглощает 75% фона. Ползунок гасит оставшийся свет.
+    layer.setAlpha(strength / 100);
     if (this.scene.game.renderer.type === Phaser.CANVAS) this.#tintCanvasGlass(filter);
     else layer.setTint(filter);
   }
