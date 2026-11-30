@@ -103,16 +103,44 @@ function backdropMud(scene) {
     // Ряд гаражей: кирпич, крашеные ворота, снег на крышах, номера мелом.
     const gates = [0x4f5d52, 0x5b5f66, 0x6b5a48, 0x4b5866, 0x5f5246, 0x6a3f3a];
     for (let gx = 0, i = 0; gx < W; gx += 64, i++) {
-      g.fillStyle(0x7a6f66).fillRect(gx, 200, 64, 58);
-      for (let by = 202; by < 256; by += 4) g.fillStyle(0x6e645c).fillRect(gx, by, 64, 1);
-      g.fillStyle(0x5d544d).fillRect(gx, 200, 2, 58);
-      g.fillStyle(gates[i % gates.length]).fillRect(gx + 10, 214, 44, 44);
-      g.fillStyle(0x000000, 0.2).fillRect(gx + 31, 214, 2, 44);
-      g.fillStyle(0xe8e3d6).fillRect(gx + 14, 218, 6, 3); // номер мелом
-      g.fillStyle(0xeef1f3).fillRect(gx - 2, 196, 68, 5);
-      // Ржавые потёки.
-      if (r() < 0.6)
-        g.fillStyle(0x8a4a2a, 0.6).fillRect(gx + 12 + Math.floor(r() * 36), 216, 1, 10);
+      const wall = [0x796e63, 0x736d66, 0x82756b][i % 3];
+      const door = gx + 9 + (i % 3);
+      const top = 213 + (i % 2) * 2;
+      const span = 45 - (i % 3);
+      g.fillStyle(wall).fillRect(gx, 200, 64, 61);
+      for (let by = 204, row = 0; by < 260; by += 4, row++) {
+        g.fillStyle(0x433b34, 0.22).fillRect(gx, by, 64, 1);
+        for (let x = 3 + (row % 2) * 4; x < 63; x += 8) {
+          g.fillRect(gx + x, by + 1, 1, 3);
+          if (r() < 0.34)
+            g.fillStyle(0xc2aa92, 0.16).fillRect(gx + x + 1, by + 1, Math.min(6, 63 - x), 2);
+          g.fillStyle(0x433b34, 0.22);
+        }
+      }
+      g.fillStyle(0x403933, 0.64).fillRect(gx, 201, 64, 3);
+      g.fillStyle(0x373735).fillRect(door - 2, top - 2, span + 4, 263 - top);
+      g.fillStyle(gates[i % gates.length]).fillRect(door, top, span, 258 - top);
+      for (let x = 3; x < span - 2; x += i % 3 === 0 ? 4 : 9) {
+        g.fillStyle(0x101313, 0.19).fillRect(door + x, top + 1, 1, 40);
+        g.fillStyle(0xc9c6b8, 0.09).fillRect(door + x + 1, top + 1, 1, 38);
+      }
+      const seam = door + Math.floor(span / 2);
+      g.fillStyle(0x242625).fillRect(seam, top, 1, 258 - top);
+      g.fillStyle(0x303030, 0.38).fillRect(door, 252, span, 6);
+      g.fillStyle(0x272725).fillRect(door - 2, 258, span + 4, 2);
+      g.fillStyle(0x222322).fillRect(seam - 4, 237, 7, 2);
+      g.fillStyle(0x9a8b71).fillRect(seam + 1, 238, 2, 3);
+      g.fillStyle(0xbbbbb0, 0.73).fillRect(door + 5, top + 5, 5, 3);
+      for (let j = 0; j < 5; j++) {
+        const x = door + 1 + Math.floor(r() * (span - 3));
+        const y = top + 7 + Math.floor(r() * 25);
+        g.fillStyle(0x8a593f, 0.28).fillRect(x, y, 1, 2 + Math.floor(r() * 8));
+      }
+      g.fillStyle(0x53504d).fillRect(gx, 197, 64, 4);
+      for (let x = 0; x < 64; x += 4) {
+        const h = 1 + Math.floor(r() * 3);
+        g.fillStyle(0xd9dce0).fillRect(gx + x, 198 - h, 4, h);
+      }
     }
     for (let i = 0; i < 6; i++)
       birch(g, r, 30 + i * 110 + Math.floor(r() * 30), 262, 70 + Math.floor(r() * 30));
