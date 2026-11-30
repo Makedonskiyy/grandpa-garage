@@ -218,28 +218,34 @@ function layer(scene, key, k) {
 /** Раскисшая грунтовка: колеи, лужи с отражением неба, комья, снег по кромке. */
 function roadMud(scene) {
   return tex(scene, 'sc_road_mud', W, H, (g, r) => {
-    [0x5f4a35, 0x584430, 0x513e2b, 0x4a3827].forEach((c, i) =>
-      g.fillStyle(c).fillRect(0, 263 + i * 24, W, 25),
-    );
-    for (const y of [284, 304, 324])
-      for (let x = 0; x < W; x += 2)
-        if (r() < 0.8) g.fillStyle(0x3b2d1f).fillRect(x, y + Math.floor(r() * 2), 2, 2);
-    for (let i = 0; i < 6; i++) {
-      const px = Math.floor(r() * W);
-      const py = 290 + Math.floor(r() * 50);
-      const w = 24 + Math.floor(r() * 30);
-      g.fillStyle(0x3b2d1f).fillEllipse(px, py + 1, w + 4, 8);
-      g.fillStyle(0x8f9ba6).fillEllipse(px, py, w, 6);
+    g.fillStyle(0x514336).fillRect(0, 263, W, H - 263);
+    for (let i = 0; i < 340; i++) {
+      const x = (r() * W) | 0;
+      const y = 267 + ((r() * 93) | 0);
+      const w = 5 + ((r() * 29) | 0);
+      const h = 1 + ((r() * 4) | 0);
+      g.fillStyle(r() < 0.55 ? 0x655344 : 0x3b3228, 0.32);
+      g.fillEllipse(x, y, w, h)
+        .fillEllipse(x - W, y, w, h)
+        .fillEllipse(x + W, y, w, h);
     }
-    for (let i = 0; i < 220; i++)
-      g.fillStyle(r() < 0.5 ? 0x6e5840 : 0x433323).fillRect(
-        Math.floor(r() * W),
-        266 + Math.floor(r() * 94),
-        2,
-        1,
-      );
-    for (let x = 0; x < W; x += 5)
-      g.fillStyle(0xcfd5d8).fillRect(x, 263, 5, 1 + Math.floor(r() * 3));
+    for (const center of [285, 309]) {
+      for (let x = 0; x < W; x += 4) {
+        const y = center + Math.round(1.6 * Math.sin((x * 6 * Math.PI) / W));
+        g.fillStyle(0x372e26, 0.2 + r() * 0.13).fillRect(x, y, 4, 2 + ((r() * 3) | 0));
+        if (r() > 0.55) g.fillStyle(0x776251, 0.28).fillRect(x, y - 1, 3, 1);
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = 28 + Math.floor(r() * (W - 56));
+      const y = 284 + Math.floor(r() * 46);
+      const w = 16 + Math.floor(r() * 29);
+      g.fillStyle(0x382e26, 0.72).fillEllipse(x, y + 1, w + 6, 6);
+      g.fillStyle(0x62686a, 0.8).fillEllipse(x, y, w, 4);
+      g.fillStyle(0x8b9291, 0.46).fillRect(x - w * 0.18, y - 1, w * 0.36, 1);
+    }
+    for (let x = 0; x < W; x += 4)
+      g.fillStyle(r() < 0.7 ? 0xa8a9a4 : 0x827a6e, 0.8).fillRect(x, 263, 4, 1 + ((r() * 3) | 0));
   });
 }
 

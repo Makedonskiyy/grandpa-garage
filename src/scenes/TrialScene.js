@@ -209,7 +209,7 @@ export class TrialScene extends BaseScene {
       k,
     }));
     // Под поднятой дорогой — то же покрытие до края экрана.
-    const under = this.theme === 'mud' ? 0x4a3827 : 0x3d3f44;
+    const under = this.theme === 'mud' ? 0x514336 : 0x3d3f44;
     this.add.rectangle(0, height + SHIFT, width, -SHIFT, under).setOrigin(0);
   }
 
@@ -235,19 +235,25 @@ export class TrialScene extends BaseScene {
       const x0 = ox + s.from * PPM;
       const w = (s.to - s.from) * PPM;
       if (s.type === 'ruts') {
-        g.fillStyle(0x3e2f20).fillRect(x0, 266, w, 94);
-        for (let x = x0; x < x0 + w; x += 14) {
-          const h = 3 + Math.floor(r() * 4);
-          g.fillStyle(0x6e5538).fillRect(x, 280 - h, 8, h);
-          g.fillStyle(0x2b2016).fillRect(x + 8, 280, 6, 4);
-          g.fillStyle(0x6e5538).fillRect(x + 4, 298 - h, 9, h);
-          g.fillStyle(0x2b2016).fillRect(x, 298, 5, 3);
+        for (const center of [285, 309]) {
+          for (let dx = 14; dx < w - 20; dx += 7 + Math.floor(r() * 9)) {
+            const strength = Math.min(1, dx / 65, (w - dx) / 65);
+            const y = center + Math.round(2 * Math.sin(dx / 39));
+            const width = Math.min(w - dx, 12 + Math.floor(r() * 12));
+            const h = 2 + Math.floor(r() * 3);
+            g.fillStyle(0x33291f, 0.55 * strength).fillEllipse(x0 + dx, y, width, h * 2);
+            g.fillStyle(0x84694e, 0.46 * strength).fillEllipse(x0 + dx + 2, y - h, width - 2, 2);
+          }
         }
       } else if (s.type === 'deep') {
-        g.fillStyle(0x2c2117).fillRect(x0, 265, w, 95);
-        g.fillStyle(0x3a2c1e).fillRect(x0, 265, w, 3);
-        for (let x = x0 + 6; x < x0 + w - 20; x += 26 + Math.floor(r() * 30)) {
-          g.fillStyle(0x6d6a66, 0.5).fillRect(x, 272 + Math.floor(r() * 30), 10 + r() * 14, 1);
+        for (let dx = 22; dx < w - 25; dx += 18 + Math.floor(r() * 20)) {
+          const strength = Math.min(1, dx / 80, (w - dx) / 80);
+          const y = 280 + Math.floor(r() * 49);
+          const width = Math.min(2 * (w - dx), 27 + Math.floor(r() * 42));
+          g.fillStyle(0x322921, 0.57 * strength).fillEllipse(x0 + dx, y, width, 10 + r() * 5);
+          g.fillStyle(0x68665e, 0.46 * strength).fillEllipse(x0 + dx, y - 1, width * 0.73, 4);
+          if (r() > 0.4)
+            g.fillStyle(0x959991, 0.36 * strength).fillRect(x0 + dx - 6, y - 2, 8 + r() * 9, 1);
         }
       } else if (s.type === 'asphalt' && this.theme === 'free' && !this.world) {
         // Кусок трассы: асфальт с осевой и обочиной из щебня.
