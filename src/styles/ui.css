@@ -1065,8 +1065,7 @@ kbd {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px 30px;
   align-items: end;
-  border: 1px solid #64513d;
-  border-top: 2px solid #946a42;
+  border: 2px solid rgb(255 255 255 / 30%);
   border-radius: 18px;
   background: linear-gradient(160deg, #29231c, #161310 70%);
   box-shadow: 0 14px 36px rgb(0 0 0 / 0.5);
@@ -1357,7 +1356,7 @@ kbd {
   padding: 24px 30px;
   display: grid;
   gap: 16px;
-  border: 1px solid var(--ui-line);
+  border: 2px solid rgb(255 255 255 / 30%);
   border-radius: 16px;
   background: rgb(19 17 15 / 0.94);
 }
