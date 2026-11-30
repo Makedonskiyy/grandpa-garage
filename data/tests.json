@@ -335,12 +335,12 @@
       "surface": "asphalt",
       "surfaceName": "асфальт",
       "type": "drag",
-      "goal": "Проехать 400 м быстрее Палыча (13,0 с)",
+      "goal": "Проехать 400 м быстрее Палыча (12,2 с)",
       "startButton": "Начать заезд с Палычем",
       "formula": {
         "distance": 400
       },
-      "rivalTime": 13,
+      "rivalTime": 12.2,
       "minDurability": 2,
       "heavyMass": 1500,
       "christmasTree": {

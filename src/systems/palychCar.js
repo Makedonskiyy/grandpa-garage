@@ -1,5 +1,5 @@
 import car from '../../data/car.json';
-import { bodyPose, createSuspension, stepSuspension, wheelFrame } from './carPhysics.js';
+import { wheelFrame } from './carPhysics.js';
 import { groundShadow } from './groundShadow.js';
 
 const unitsPerMm = (car.wheels.front.x - car.wheels.rear.x) / 2665;
@@ -22,7 +22,6 @@ export function buildRivalCar(scene, { x, y, scale = 1 }) {
     liners.lineTo(x - radius, -radius + 7);
     liners.closePath().fillPath();
   });
-  rig.add(liners);
   const wheels = axes.map((axle, i) => {
     const radiusMm = i ? 321.65 : 317.9;
     const radius = radiusMm * unitsPerMm;
@@ -38,20 +37,21 @@ export function buildRivalCar(scene, { x, y, scale = 1 }) {
     .image(0, 0, 'palych_coupe')
     .setOrigin(0.5, 1)
     .setDisplaySize(coupeLength, 1275 * unitsPerMm);
-  rig.add(body);
-  const suspension = createSuspension();
-  let speed = 0;
+  // Общая ось поворота кузова и подкрылков проходит на высоте ступиц.
+  const pivot = -319.775 * unitsPerMm;
+  const sprung = scene.add.container(0, pivot, [liners]);
+  liners.y = body.y = -pivot;
+  rig.addAt(sprung, 1);
+  // Кузов перед колёсами, подкрылки за ними, с тем же положением оси поворота.
+  const shell = scene.add.container(0, pivot, [body]);
+  rig.add(shell);
   rig.front = frontOverCenter * scale;
   rig.rear = rearOverCenter * scale;
-  rig.stepDistance = (dt, meters) => {
+  rig.stepDistance = (dt, meters, accel) => {
     if (dt <= 0) return;
-    const nextSpeed = meters / dt;
-    stepSuspension(suspension, dt, Math.max(-12, Math.min(12, (nextSpeed - speed) / dt)));
-    speed = nextSpeed;
-    const pose = bodyPose(suspension);
-    liners.setPosition(0, pose.y).setRotation(pose.pitch);
-    body.y = pose.y;
-    body.rotation = pose.pitch;
+    const pitch = -0.008 * Math.tanh(accel / 7);
+    const angle = shell.rotation + (pitch - shell.rotation) * -Math.expm1(-dt / 0.22);
+    sprung.rotation = shell.rotation = angle;
     for (const w of wheels) {
       w.angle = (w.angle + (meters * 1000) / w.radiusMm) % (2 * Math.PI);
       for (const layer of w.layers) layer.setFrame(wheelFrame(w.angle));

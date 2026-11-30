@@ -36,7 +36,7 @@ const FONT = '"Onest Variable", Onest, system-ui, sans-serif';
  * Заезд с Палычем (ТЗ 3.9): ночной проспект, 400 м по прямой. Камера едет за машиной
  * игрока — она стоит на месте, город бежит навстречу, Палыч на дальней полосе уходит
  * вперёд или отстаёт. Машину игрока ведёт физика drive.js; Палыч — кривая разгона
- * rival.js: реакция, срыв со старта, провалы на переключениях, финиш ровно за 13,0 с.
+ * rival.js: реакция, плавный набор скорости и паузы в тяге на переключениях.
  * Сверху — секундомер и разрыв в метрах, Палыч за краем экрана — метка у края.
  */
 export class RaceScene extends BaseScene {
@@ -61,6 +61,7 @@ export class RaceScene extends BaseScene {
       reaction: this.run.ph.reaction.rival,
     });
     this.rivalDist = 0;
+    this.rivalTime = 0;
     this.said = new Set();
     this.viewDistance = 0;
     this.coastSpeed = 0;
@@ -233,6 +234,14 @@ export class RaceScene extends BaseScene {
     this.bubble?.setPosition(x, this.rival.y - this.rival.plateOffset - 10);
   }
 
+  #stepRival(dt, time) {
+    const distance = this.rivalRun.at(time);
+    this.rival.stepDistance(dt, distance - this.rivalDist, this.rivalRun.accelAt(time));
+    this.rivalDist = distance;
+    this.rivalTime = time;
+    this.#placeRival();
+  }
+
   /** Реплика Палыча над его машиной — каждая не больше раза за заезд. */
   #taunt(key) {
     if (this.said.has(key)) return;
@@ -284,8 +293,9 @@ export class RaceScene extends BaseScene {
       if (coast > 0) {
         this.viewDistance += coast;
         this.#scrollTrack();
-        this.#placeRival();
       }
+      if (this.state === 'finished' && run.green)
+        this.#stepRival(dt, this.rivalTime + Math.min(dt, 0.1));
       this.player.step(dt, {
         distance: coast * (car.wheels.radius / run.ph.wheelRadius) * this.player.scaleX,
         accel: dt > 0 ? (this.coastSpeed - previousSpeed) / dt : 0,
@@ -310,10 +320,7 @@ export class RaceScene extends BaseScene {
       accel: run.accel ?? 0,
       rearLocked: run.rearLocked,
     });
-    const previousRivalDist = this.rivalDist;
-    this.rivalDist = this.rivalRun.at(run.t);
-    this.rival.stepDistance(dt, this.rivalDist - previousRivalDist);
-    this.#placeRival();
+    this.#stepRival(dt, run.t);
     this.#gap();
 
     this.#tireFx(dt, true);

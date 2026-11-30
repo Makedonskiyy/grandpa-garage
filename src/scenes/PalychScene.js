@@ -25,6 +25,7 @@ export class PalychScene extends BaseScene {
 
   async create() {
     this.enter();
+    this.parkedRival = null;
     audio.stopMusic();
     this.ambience = AMB.COOP;
     audio.playAmbience(this.ambience);
@@ -42,21 +43,34 @@ export class PalychScene extends BaseScene {
       scale: SKYLINE_SCALE,
     });
     rival.scaleX = -SKYLINE_SCALE;
+    const arrival = { progress: 0 };
+    const duration = 2.8;
+    const stopX = CENTER_X + BUMPER_GAP / 2 + rival.front;
+    const travel = rival.x - stopX;
+    const metersPerUnit = 4.515 / (SKYLINE_SCALE * coupeLength);
     let previousX = rival.x;
     await new Promise((resolve) =>
       this.tweens.add({
-        targets: rival,
-        x: CENTER_X + BUMPER_GAP / 2 + rival.front,
-        duration: 2200,
-        ease: 'Cubic.easeOut',
+        targets: arrival,
+        progress: 1,
+        duration: duration * 1000,
         onUpdate: () => {
+          const t = arrival.progress;
+          // Положение и его вторая производная. Ускорение равно нулю на обоих концах.
+          const distance = t ** 3 * (10 + t * (-15 + 6 * t));
+          const accel = (travel * metersPerUnit * 60 * t * (1 - t) * (1 - 2 * t)) / duration ** 2;
+          rival.x = stopX + travel * (1 - distance);
           rival.stepDistance(
             this.game.loop.delta / 1000,
-            (previousX - rival.x) / ((SKYLINE_SCALE * coupeLength) / 4.515),
+            (previousX - rival.x) * metersPerUnit,
+            accel,
           );
           previousX = rival.x;
         },
-        onComplete: resolve,
+        onComplete: () => {
+          this.parkedRival = rival;
+          resolve();
+        },
       }),
     );
 
@@ -67,5 +81,6 @@ export class PalychScene extends BaseScene {
 
   update(_time, delta) {
     this.player?.step(delta / 1000);
+    this.parkedRival?.stepDistance(delta / 1000, 0, 0);
   }
 }

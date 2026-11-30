@@ -1,47 +1,43 @@
-/**
- * rival — разгон Палыча на 400 м. Не физика мотора, а правдоподобная кривая скорости:
- * после реакции машина резко срывается, дальше прибавляет всё медленнее (сопротивление
- * воздуха), на переключениях передач скорость на миг проседает. Кривая подогнана так,
- * что финиш ровно в заданное время — честно и предсказуемо для баланса.
- */
-
+/** Путь и ускорение Палыча по времени после зелёного. */
 const STEP = 1 / 120;
-/** Моменты переключений после старта, с: на них скорость проседает. */
 const SHIFTS = [1.5, 3.3, 5.8, 9.0];
-const TAU = 4.4; // с — насколько быстро набирается скорость
+const TAU = 4.4;
 
-/** Скорость (в долях максимальной) через t секунд после трогания. */
-function shape(t) {
+function acceleration(t) {
   if (t <= 0) return 0;
-  let v = 1 - Math.exp(-t / TAU);
-  for (const s of SHIFTS) v *= 1 - 0.06 * Math.exp(-(((t - s) / 0.14) ** 2));
-  return v;
+  // На старте сцепление схватывает постепенно. Во время смены передач тяга падает.
+  let pull = ((1 - Math.exp(-t / 0.1)) * Math.exp(-t / TAU)) / TAU;
+  for (const shift of SHIFTS) pull *= 1 - 0.94 * Math.exp(-(((t - shift) / 0.13) ** 2));
+  return pull;
 }
 
-/**
- * Профиль заезда Палыча.
- * @param {{ distance: number, time: number, reaction: number }} o
- * @returns {{ at: (t: number) => number, speedAt: (t: number) => number, vmax: number }}
- *   at — пройденные метры через t секунд после зелёного, speedAt — скорость, м/с
- */
 export function rivalProfile({ distance, time, reaction }) {
-  // Путь при vmax = 1 за время до финиша — отсюда настоящая vmax.
-  let unit = 0;
-  for (let t = 0; t < time - reaction; t += STEP) unit += shape(t + STEP / 2) * STEP;
-  const vmax = distance / unit;
-  // Таблица пути по времени — интеграл скорости (без накопления ошибки по кадрам).
+  // Интегрируем тягу, чтобы пауза при переключении не сбрасывала скорость.
   const n = Math.ceil((time + 20) / STEP);
-  const xs = new Float64Array(n + 1);
+  const speeds = new Float64Array(n + 1);
+  const positions = new Float64Array(n + 1);
   for (let i = 1; i <= n; i++) {
-    const t = (i - 0.5) * STEP - reaction;
-    xs[i] = xs[i - 1] + vmax * shape(t) * STEP;
+    speeds[i] = speeds[i - 1] + acceleration((i - 0.5) * STEP) * STEP;
+    positions[i] = positions[i - 1] + (speeds[i - 1] + speeds[i]) * 0.5 * STEP;
   }
-  const at = (t) => {
-    if (t <= 0) return 0;
-    const f = t / STEP;
-    const i = Math.min(n - 1, Math.floor(f));
-    return xs[i] + (xs[i + 1] - xs[i]) * (f - i);
+  const duration = n * STEP;
+  const elapsed = (t) => Math.max(0, t - reaction);
+  const segment = (t) => Math.min(n - 1, Math.floor(t / STEP));
+  const position = (t) => {
+    if (t >= duration) return positions[n] + (t - duration) * speeds[n];
+    const i = segment(t);
+    const h = t - i * STEP;
+    return positions[i] + (speeds[i] + ((speeds[i + 1] - speeds[i]) * h) / (2 * STEP)) * h;
   };
-  const speedAt = (t) => vmax * shape(t - reaction);
-  return { at, speedAt, vmax };
+  const scale = distance / position(elapsed(time));
+  return {
+    at: (t) => position(elapsed(t)) * scale,
+    speedAt(t) {
+      const e = elapsed(t);
+      if (e >= duration) return speeds[n] * scale;
+      const i = segment(e);
+      return (speeds[i] + (speeds[i + 1] - speeds[i]) * (e / STEP - i)) * scale;
+    },
+    accelAt: (t) => (elapsed(t) < duration ? acceleration(elapsed(t)) * scale : 0),
+  };
 }

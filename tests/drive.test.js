@@ -205,8 +205,16 @@ describe('баланс: идеальный водитель', () => {
   it('заезд: Палыча обгоняют только с асфальтовой резиной', () => {
     for (const b of raceOk) expect(['tires_sport', 'tires_slicks']).toContain(b.tires);
     const turbo = { ...BASE, tires: 'tires_slicks', engine: 'engine_turbo', body: 'body_light' };
-    expect(runBot('race', turbo).ok).toBe(true);
-    expect(runBot('race', { ...turbo, tires: 'tires_studded' }).ok).toBe(false);
+    const prepared = {
+      ...turbo,
+      intake: 'intake_cold',
+      exhaust: 'exhaust_straight',
+      ecu: 'ecu_chip',
+      gearbox: 'gearbox_close',
+    };
+    expect(runBot('race', turbo).ok).toBe(false);
+    expect(runBot('race', prepared).ok).toBe(true);
+    expect(runBot('race', { ...prepared, tires: 'tires_studded' }).ok).toBe(false);
   });
 
   it('мощность, масса и сцепление меняют время заезда в ожидаемую сторону', () => {
