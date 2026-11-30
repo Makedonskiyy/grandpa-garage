@@ -11,7 +11,7 @@ const rearOverCenter = (0.5 - 0.017) * coupeLength;
 export function buildRivalCar(scene, { x, y, scale = 1 }) {
   const rig = scene.add.container(x, y).setScale(scale);
   const axes = [1015, 3565].map((mm) => mm * unitsPerMm - coupeLength / 2);
-  rig.add(groundShadow(scene, coupeLength, axes));
+  rig.add(groundShadow(scene, coupeLength, axes).layer);
   // Inner liners sit behind the tyres and follow the sprung body.
   const liners = scene.add.graphics().fillStyle(0x171b20);
   axes.forEach((x, i) => {

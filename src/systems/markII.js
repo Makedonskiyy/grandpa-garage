@@ -297,7 +297,7 @@ export function buildMarkII(scene, opts = {}) {
       scene,
       L,
       AXLES.map((axle) => left + axle),
-    ),
+    ).layer,
   );
   if (opts.night) {
     // Свет фар — мягкий конус вперёд, габариты сзади.

@@ -281,10 +281,12 @@ export class CarRig extends Phaser.GameObjects.Container {
         .setOrigin(0)
         .setScale(TEX);
 
-    this.shadow = groundShadow(scene, car.size.width, [
+    const shadow = groundShadow(scene, car.size.width, [
       car.wheels.rear.x - AX,
       car.wheels.front.x - AX,
     ]);
+    this.shadow = shadow.layer;
+    this.frontContactShadow = shadow.contacts[1];
 
     // Неон: трубка под порогом с размытым ореолом и пятном света на земле, медленно дышит.
     this.neon = scene.add
@@ -466,6 +468,8 @@ export class CarRig extends Phaser.GameObjects.Container {
     const hasWheels = Boolean(build.tires);
     for (const p of WHEEL_LAYERS) this.wheels.front[p].setVisible(hasWheels);
     this.bricks.setVisible(!hasWheels);
+    // Стопка кирпичей опирается на пол всей шириной (28 единиц).
+    this.frontContactShadow.displayWidth = hasWheels ? car.size.width * 0.086 : 38;
     this.build = build;
     return this;
   }
