@@ -25,7 +25,7 @@ import { SFX, WORLD } from '../config/constants.js';
 import { audio } from './AudioManager.js';
 import { playVoice, stopVoice } from './voice.js';
 import { charDelayMs } from './settings.js';
-import { createLayer } from '../ui/overlay.js';
+import { createLayer, isModalOpen } from '../ui/overlay.js';
 import { el, clear } from '../ui/dom.js';
 import { t } from './strings.js';
 
@@ -171,6 +171,7 @@ export class StoryStage {
     this.onPointer = () => this.advance();
     this.onKey = (e) => {
       if (
+        isModalOpen() ||
         this.$controls.contains(document.activeElement) ||
         document.activeElement === this.$next ||
         this.$note.contains(document.activeElement)
@@ -400,6 +401,14 @@ export class StoryStage {
     clear(this.$box);
     clear(this.$center);
     this.$text = el('div', { class: 'story__text' });
+    const copy = el('div', { class: 'story__copy' }, [
+      el('div', {
+        class: 'story__text story__text--measure',
+        'aria-hidden': 'true',
+        text: line.text,
+      }),
+      this.$text,
+    ]);
     this.$next =
       line.kind === 'date'
         ? null
@@ -411,7 +420,7 @@ export class StoryStage {
             onclick: () => this.advance(),
           });
     if (line.kind === 'date' || line.kind === 'caption') {
-      this.$center.append(el('div', { class: `story__${line.kind}` }, [this.$text, this.$next]));
+      this.$center.append(el('div', { class: `story__${line.kind}` }, [copy, this.$next]));
       return;
     }
     const speaker = story.speakers[line.who];
@@ -430,7 +439,7 @@ export class StoryStage {
         class: 'story__name',
         text: line.kind === 'note' ? (speaker.noteTitle ?? speaker.name) : speaker.name,
       }),
-      this.$text,
+      copy,
       this.$next,
     );
   }

@@ -13,7 +13,7 @@ export const TRIAL_MAPS = ['trial', 'trial_track', 'trial_free'];
 const SLIDES = [...TRIAL_MAPS, 'race'];
 
 /**
- * Экран «Куда поедем»: слева маршрутный лист, справа превью выбранной трассы.
+ * Экран «Куда поедем»: превью выбранной трассы и карточки маршрутов.
  * @param {HTMLElement} root слой интерфейса сцены
  * @param {(id: string) => void} onPick id трассы: одна из TRIAL_MAPS или 'race'
  * @param {{ start?: string }} [opts] с какой строки открыть
@@ -37,19 +37,28 @@ export function openMapSelect(root, onPick, { start } = {}) {
   const go = webButton('', launch, { variant: 'primary', icon: 'play', clickSfx: '' });
   const heading = el('h1', { id: 'map-picker-title', text: t('maps.title') });
   const rows = tracks.map(({ title, kind, locked, test }, i) =>
-    el('button', { class: 'map-picker__route', type: 'button', onclick: () => show(i) }, [
-      el('span', {
-        class: 'map-picker__photo map-picker__art--' + test.mode,
-        'aria-hidden': 'true',
-      }),
-      el('span', { class: 'map-picker__route-copy' }, [
+    el(
+      'button',
+      {
+        class: 'map-picker__route',
+        type: 'button',
+        'data-locked': String(locked),
+        onclick: () => show(i),
+      },
+      [
         el('span', {
-          class: 'map-picker__kind',
-          text: t(locked ? 'maps.lockedShort' : 'maps.tag.' + kind),
+          class: 'map-picker__photo map-picker__art--' + test.mode,
+          'aria-hidden': 'true',
         }),
-        el('strong', { text: title }),
-      ]),
-    ]),
+        el('span', { class: 'map-picker__route-copy' }, [
+          el('span', {
+            class: 'map-picker__kind',
+            text: t(locked ? 'maps.lockedShort' : 'maps.tag.' + kind),
+          }),
+          el('strong', { text: title }),
+        ]),
+      ],
+    ),
   );
   const details = el('div', { class: 'map-picker__details', 'aria-live': 'polite' });
   const preview = el('div', { class: 'map-picker__preview', 'aria-hidden': 'true' });
@@ -64,16 +73,14 @@ export function openMapSelect(root, onPick, { start } = {}) {
     },
     [
       el('header', { class: 'map-picker__header' }, [heading, back]),
-      el('div', { class: 'map-picker__layout' }, [
-        el(
-          'div',
-          { class: 'map-picker__routes', role: 'group', 'aria-labelledby': heading.id },
-          rows,
-        ),
-        el('div', { class: 'map-picker__selection' }, [
-          preview,
-          el('footer', { class: 'map-picker__footer' }, [details, go]),
-        ]),
+      el(
+        'div',
+        { class: 'map-picker__routes', role: 'group', 'aria-labelledby': heading.id },
+        rows,
+      ),
+      el('div', { class: 'map-picker__selection' }, [
+        preview,
+        el('div', { class: 'map-picker__footer' }, [details, go]),
       ]),
     ],
   );
@@ -82,11 +89,15 @@ export function openMapSelect(root, onPick, { start } = {}) {
 
   function show(i) {
     index = (i + tracks.length) % tracks.length;
-    const { id, test, title, locked, verdict } = tracks[index];
+    const { id, test, title, kind, locked, verdict } = tracks[index];
     const startLabel = id === 'race' ? 'maps.goRace' : test.practice ? 'maps.free' : 'maps.go';
     preview.className = 'map-picker__preview map-picker__art--' + test.mode;
     rows.forEach((row, k) => row.setAttribute('aria-pressed', String(k === index)));
     details.replaceChildren(
+      el('span', {
+        class: 'map-picker__kind',
+        text: t(locked ? 'maps.lockedShort' : 'maps.tag.' + kind),
+      }),
       el('h2', { text: title }),
       el('p', { class: 'map-picker__goal', text: locked ? t('maps.locked') : test.goal }),
     );
@@ -121,6 +132,13 @@ export function openMapSelect(root, onPick, { start } = {}) {
   node.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     switch (e.code) {
+      case 'Tab': {
+        const last = go.disabled ? rows.at(-1) : go;
+        if (e.shiftKey && (e.target === back || e.target === node)) last.focus();
+        else if (!e.shiftKey && e.target === last) back.focus();
+        else return;
+        break;
+      }
       case 'ArrowRight':
       case 'ArrowDown':
       case 'KeyS':
@@ -153,6 +171,6 @@ export function openMapSelect(root, onPick, { start } = {}) {
   root.append(node);
   background.forEach((child) => (child.inert = true));
   show(index);
-  node.focus({ preventScroll: true });
+  rows[index].focus({ preventScroll: true });
   return close;
 }

@@ -271,7 +271,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 32px 32px 0 48px;
+  padding: 28px 40px 20px;
+  border-bottom: 2px solid var(--ui-line);
 }
 
 .modal__title {
@@ -318,24 +319,25 @@
 .modal__body {
   min-width: 0;
   overflow: hidden auto;
-  padding: 24px 48px 32px;
+  padding: 24px 40px 28px;
+  overscroll-behavior: contain;
 }
 
 .modal__foot {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 24px 48px 32px;
+  padding: 14px 40px 18px;
   border-top: 2px solid var(--ui-line);
   font-size: 24px;
-  color: var(--ui-text-3);
+  color: var(--ui-text-2);
 }
 
 .modal__section {
-  margin: 0 0 16px;
-  font-size: 26px;
-  font-weight: 500;
-  color: var(--ui-text-3);
+  margin: 0 0 14px;
+  font-size: 27px;
+  font-weight: 650;
+  color: var(--ui-text);
 }
 
 /* Клавиша: тёмная выпуклая шапочка. */
@@ -367,7 +369,7 @@ kbd {
 .settings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 64px;
+  gap: 28px;
 }
 
 .settings__col {
@@ -376,10 +378,15 @@ kbd {
   align-content: start;
 }
 
+.settings__section {
+  padding: 22px 26px;
+  border: 1px solid var(--ui-line);
+  border-radius: 18px;
+  background: var(--ui-d0);
+}
+
 .settings__section + .settings__section {
-  margin-top: 24px;
-  padding-top: 24px;
-  border-top: 2px solid var(--ui-line);
+  margin-top: 16px;
 }
 
 .setting {
@@ -387,19 +394,19 @@ kbd {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 24px;
-  min-height: 72px;
+  min-height: 60px;
   padding: 4px 0;
 }
 
 .setting:has(.slider) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 58%);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 52%);
 }
 
 /* Сегменты — под подписью, на всю ширину колонки. */
 .setting--stack {
   grid-template-columns: 1fr;
-  gap: 12px;
-  padding: 8px 0 12px;
+  gap: 8px;
+  padding: 4px 0 8px;
 }
 
 .setting--stack .seg {
@@ -413,9 +420,9 @@ kbd {
 
 .setting__hint {
   margin-top: 4px;
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1.35;
-  color: var(--ui-text-3);
+  color: var(--ui-text-2);
 }
 
 /* Сегменты: утопленная дорожка, выбранный — светлее, с горящей лампой. */
@@ -519,9 +526,9 @@ kbd {
 /* Ползунок: дорожка 8 px, пройденная часть — цветом ушанки, значение справа. */
 .slider {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(56px, max-content);
+  grid-template-columns: minmax(0, 1fr) 72px;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
 }
 
 .slider__value {
@@ -534,7 +541,7 @@ kbd {
 
 .slider__input {
   width: 100%;
-  height: 40px;
+  height: 52px;
   margin: 0;
   background: transparent;
   appearance: none;
@@ -584,7 +591,7 @@ kbd {
 
 .slider__input:focus-visible {
   outline: 4px solid var(--ui-accent);
-  outline-offset: 8px;
+  outline-offset: 3px;
   border-radius: 8px;
 }
 
@@ -1053,10 +1060,10 @@ kbd {
   bottom: 64px;
   width: 1240px;
   transform: translateX(-50%);
-  padding: 32px 40px 28px;
+  padding: 22px 34px 25px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 14px 32px;
+  gap: 10px 30px;
   align-items: end;
   border: 1px solid #64513d;
   border-top: 2px solid #946a42;
@@ -1080,32 +1087,36 @@ kbd {
 }
 
 .story__name {
-  position: absolute;
-  left: -1px;
-  bottom: calc(100% - 8px);
-  min-width: 134px;
-  padding: 9px 24px 10px 18px;
-  border-radius: 12px 12px 12px 0;
-  background: #e7b579;
-  color: #241810;
-  font: 750 24px/1.2 var(--font-ui);
+  grid-column: 1 / -1;
+  justify-self: start;
+  color: #efbf87;
+  font: 700 24px/1.2 var(--font-ui);
 }
 
 .story__box--right .story__name {
-  right: -1px;
-  left: auto;
-  padding-inline: 24px 18px;
-  border-radius: 12px 12px 0 12px;
+  justify-self: end;
   text-align: right;
+}
+
+.story__copy {
+  display: grid;
+  min-width: 0;
+}
+
+.story__copy > * {
+  grid-area: 1 / 1;
+}
+
+.story__text--measure {
+  visibility: hidden;
 }
 
 .story__text {
   margin: 0;
-  min-height: 2.75em;
-  font-size: 34px;
-  line-height: 1.36;
+  min-height: 2.7em;
+  font-size: 32px;
+  line-height: 1.35;
   white-space: pre-wrap;
-  text-wrap: pretty;
   overflow-wrap: anywhere;
 }
 

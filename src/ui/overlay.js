@@ -39,14 +39,28 @@ const openModals = [];
  */
 export function openModal(build, { id, title, size = 'md' } = {}) {
   if (id && openModals.some((m) => m.id === id)) return () => {};
+  const opener = document.activeElement;
   const backdrop = el('div', { class: 'modal-backdrop' });
   const close = () => {
     backdrop.remove();
     const i = openModals.findIndex((m) => m.backdrop === backdrop);
     if (i >= 0) openModals.splice(i, 1);
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
   };
   backdrop.addEventListener('pointerdown', (e) => {
     if (e.target === backdrop) close();
+  });
+  backdrop.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const controls = [
+      ...backdrop.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href]'),
+    ].filter((control) => control.getClientRects().length);
+    const first = controls[0];
+    const last = controls.at(-1);
+    const edge = e.shiftKey ? first : last;
+    if (document.activeElement !== edge) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
   });
   const closeBtn = el(
     'button',
