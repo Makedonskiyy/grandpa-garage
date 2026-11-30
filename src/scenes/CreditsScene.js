@@ -34,6 +34,32 @@ export class CreditsScene extends BaseScene {
       [
         el('img', { class: 'credits__logo', src: 'assets/images/ui/logo.svg', alt: credits.title }),
         el('p', { class: 'credits__subtitle', text: credits.subtitle }),
+        el('section', { class: 'credits__team' }, [
+          el('h2', { class: 'credits__title', text: credits.team.title }),
+          el(
+            'ul',
+            { class: 'credits__members', role: 'list' },
+            credits.team.members.map(({ name, role, contribution }) =>
+              el('li', { class: 'credits__member' }, [
+                el('span', {
+                  class: 'credits__initials',
+                  'aria-hidden': 'true',
+                  text: name
+                    .split(' ')
+                    .map((word) => word[0])
+                    .join(''),
+                }),
+                el('div', {}, [
+                  el('div', { class: 'credits__member-heading' }, [
+                    el('h3', { text: name }),
+                    el('span', { class: 'credits__role', text: role }),
+                  ]),
+                  el('p', { text: contribution }),
+                ]),
+              ]),
+            ),
+          ),
+        ]),
         ...credits.blocks.map((b) =>
           el('section', { class: 'credits__block' }, [
             el('h2', { class: 'credits__title', text: b.title }),

@@ -1661,6 +1661,67 @@ kbd {
   font: 400 28px/1.45 var(--font-story);
 }
 
+.credits__team {
+  width: 100%;
+  padding: 30px 36px;
+  border: 1px solid var(--ui-line);
+  border-radius: 20px;
+  background: rgb(22 19 17 / 0.9);
+  text-align: left;
+}
+
+.credits__members {
+  display: grid;
+  gap: 28px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.credits__member {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+
+.credits__initials {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ui-d3);
+  color: var(--ui-accent);
+  font: 650 25px/1 var(--font-ui);
+}
+
+.credits__member-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.credits__member h3 {
+  margin: 0;
+  font: 700 34px/1.15 var(--font-ui);
+}
+
+.credits__role {
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--ui-accent);
+  color: var(--ui-ink);
+  font: 700 17px/1.2 var(--font-ui);
+  text-transform: uppercase;
+}
+
+.credits__member p {
+  margin: 7px 0 0;
+  color: var(--ui-text-2);
+  font: 400 24px/1.35 var(--font-ui);
+}
+
 .credits__end {
   margin-top: 160px;
   font: 400 64px/1 var(--font-story);
