@@ -674,7 +674,8 @@ function drivingHint(run) {
   if (run.log.spin > 1) return format(h.spin, { sec: run.log.spin.toFixed(1).replace('.', ',') });
   if (run.log.limiter > 0.8)
     return format(h.limiter, { sec: run.log.limiter.toFixed(1).replace('.', ',') });
-  return h.launch;
+  const rpm = Math.round(run.launchRpm);
+  return rpm > 0 ? `${format(h.launch, { rpm })} ${h.launchAdvice}` : h.launchAdvice;
 }
 
 /** Прогноз для гаража: что будет у идеального водителя. */

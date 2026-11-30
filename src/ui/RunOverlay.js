@@ -73,7 +73,7 @@ export function showRunOverlay(ui, o) {
 /** Неразрывные пробелы у чисел с единицами и «км/ч» — единица не уезжает на новую строку. */
 export function tidy(text) {
   return String(text)
-    .replace(/(\d)\s+(км\/ч|км|м|с|л\.с\.)/g, '$1\u00a0$2')
+    .replace(/(\d)\s+(км\/ч|об\/мин|км|м|с|л\.с\.)(?![а-яё])/gi, '$1\u00a0$2')
     .replace(/км\/ч/g, 'км/\u2060ч')
     .replace(/\s—\s/g, '\u00a0— ');
 }

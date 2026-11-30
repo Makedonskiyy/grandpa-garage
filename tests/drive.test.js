@@ -17,6 +17,19 @@ import parts from '../data/parts.json';
 
 const BASE = { ...parts.initialBuild, tires: 'tires_stock' };
 
+it('в совете после гонки показывает реальные обороты старта или общий совет', () => {
+  const run = createRun('race', BASE);
+  const best = { ok: true, t: 12 };
+  run.reasonKey = 'slow';
+  expect(summarize(run, best).hint).toMatch(/^Держи обороты/);
+  greenLight(run);
+  run.rpm = 4321;
+  startRun(run);
+  run.reasonKey = 'slow';
+  expect(summarize(run, best).hint).toContain('4321 об/мин');
+  expect(summarize(run, best).hint).not.toMatch(/\{\w+\}/);
+});
+
 describe('повреждения от ямы', () => {
   function hit(build, speed, axle = 'front') {
     const run = createRun('trial_track', build);
