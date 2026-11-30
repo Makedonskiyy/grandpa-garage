@@ -3,6 +3,24 @@ const STEP = 1 / 120;
 const SHIFTS = [1.5, 3.3, 5.8, 9.0];
 const TAU = 4.4;
 
+/** Докатывание до общей точки с сохранением скорости на входе и плавной остановкой. */
+export function finishCoast(start, speed, stop) {
+  const length = stop - start;
+  const duration = Math.min(4, (2 * length) / speed);
+  const slope = (speed * duration) / length;
+  return {
+    duration,
+    at(time) {
+      if (time >= duration) return { distance: stop, accel: 0 };
+      const t = Math.max(0, time) / duration;
+      return {
+        distance: start + length * t * (slope + t * (3 - 2 * slope + t * (slope - 2))),
+        accel: (length * (6 - 4 * slope + 6 * t * (slope - 2))) / duration ** 2,
+      };
+    },
+  };
+}
+
 function acceleration(t) {
   if (t <= 0) return 0;
   // На старте сцепление схватывает постепенно. Во время смены передач тяга падает.

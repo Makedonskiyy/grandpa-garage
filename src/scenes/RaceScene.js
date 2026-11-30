@@ -7,7 +7,7 @@ import { SCENES, MUSIC, SFX } from '../config/constants.js';
 import { buildCar } from '../systems/buildCar.js';
 import { garageExit } from '../ui/GarageExit.js';
 import { buildRivalCar } from '../systems/palychCar.js';
-import { rivalProfile } from '../systems/rival.js';
+import { finishCoast, rivalProfile } from '../systems/rival.js';
 import { getTest, formatSeconds } from '../systems/simulate.js';
 import { createRun, stepRun, greenLight, runBot, summarize } from '../systems/drive.js';
 import { ScreenLight } from '../ui/ScreenLight.js';
@@ -26,6 +26,7 @@ import { CityWorld } from './cityWorld.js';
 
 const cfg = config.race;
 const MAX_SEC = 30; // дальше ждать нет смысла — Палыч давно на финише
+const FINISH_RUNOUT = 52; // обе машины тормозят до одной отметки за финишем, м
 /** Длина машины игрока, м (чертёж R34) — из неё масштаб метров на экране. */
 const CAR_M = 4.6;
 /** Точек мира на метр пути при масштабе машины игрока. */
@@ -59,6 +60,14 @@ export class RaceScene extends BaseScene {
       time: this.test.rivalTime,
       reaction: this.run.ph.reaction.rival,
     });
+    this.stopDistance = this.total + FINISH_RUNOUT;
+    this.rivalCoast = finishCoast(
+      this.total,
+      this.rivalRun.speedAt(this.test.rivalTime),
+      this.stopDistance,
+    );
+    this.playerCoast = null;
+    this.coastTime = 0;
     this.rivalDist = 0;
     this.rivalTime = 0;
     this.said = new Set();
@@ -234,8 +243,11 @@ export class RaceScene extends BaseScene {
   }
 
   #stepRival(dt, time) {
-    const distance = this.rivalRun.at(time);
-    this.rival.stepDistance(dt, distance - this.rivalDist, this.rivalRun.accelAt(time));
+    const { distance, accel } =
+      time >= this.test.rivalTime
+        ? this.rivalCoast.at(time - this.test.rivalTime)
+        : { distance: this.rivalRun.at(time), accel: this.rivalRun.accelAt(time) };
+    this.rival.stepDistance(dt, distance - this.rivalDist, accel);
     this.rivalDist = distance;
     this.rivalTime = time;
     this.#placeRival();
@@ -286,18 +298,27 @@ export class RaceScene extends BaseScene {
     }
     if (this.state !== 'running') {
       // После финиша машина докатывается. Время и дистанция результата уже зафиксированы.
-      const previousSpeed = this.coastSpeed;
-      this.coastSpeed = Math.max(0, this.coastSpeed - dt * 22);
-      const coast = (previousSpeed + this.coastSpeed) * 0.5 * dt;
+      let coast;
+      let accel;
+      if (this.playerCoast) {
+        this.coastTime += dt;
+        const pose = this.playerCoast.at(this.coastTime);
+        coast = pose.distance - this.viewDistance;
+        accel = pose.accel;
+      } else {
+        const previousSpeed = this.coastSpeed;
+        this.coastSpeed = Math.max(0, this.coastSpeed - dt * 22);
+        coast = (previousSpeed + this.coastSpeed) * 0.5 * dt;
+        accel = dt > 0 ? (this.coastSpeed - previousSpeed) / dt : 0;
+      }
       if (coast > 0) {
         this.viewDistance += coast;
         this.#scrollTrack();
       }
-      if (this.state === 'finished' && run.green)
-        this.#stepRival(dt, this.rivalTime + Math.min(dt, 0.1));
+      if (this.state === 'finished' && run.green) this.#stepRival(dt, this.rivalTime + dt);
       this.player.step(dt, {
         distance: coast * (car.wheels.radius / run.ph.wheelRadius) * this.player.scaleX,
-        accel: dt > 0 ? (this.coastSpeed - previousSpeed) / dt : 0,
+        accel,
       });
       this.#tireFx(dt, false);
       this.hud.render();
@@ -380,6 +401,8 @@ export class RaceScene extends BaseScene {
     if (this.state === 'finished') return;
     this.state = 'finished';
     this.coastSpeed = this.run.reasonKey === 'broken' ? 0 : this.run.v;
+    if (this.run.x >= this.total && this.coastSpeed > 0)
+      this.playerCoast = finishCoast(this.viewDistance, this.coastSpeed, this.stopDistance);
     if (this.run.reasonKey === 'jump') {
       this.light.foul();
       audio.playSfx(SFX.FOUL);
@@ -404,7 +427,14 @@ export class RaceScene extends BaseScene {
     if (this.result.ok) this.#taunt('lost');
     audio.playSfx(this.result.ok ? SFX.SUCCESS : SFX.FAIL);
     recordResult('race', this.result);
-    this.time.delayedCall(cfg.finishHoldMs, () => {
+    const settleMs = this.playerCoast
+      ? 1000 *
+        Math.max(
+          this.playerCoast.duration,
+          this.test.rivalTime + this.rivalCoast.duration - this.rivalTime,
+        )
+      : 0;
+    this.time.delayedCall(Math.max(cfg.finishHoldMs, settleMs), () => {
       if (this._leaving) return;
       this.hud.setVisible(false);
       this.light.setVisible(false);

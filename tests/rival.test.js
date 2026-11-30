@@ -1,6 +1,24 @@
 import { describe, it, expect } from 'vitest';
-import { rivalProfile } from '../src/systems/rival.js';
+import { finishCoast, rivalProfile } from '../src/systems/rival.js';
 import { getTest } from '../src/systems/simulate.js';
+
+it.each([2, 30, 55])(
+  'после финиша со скоростью %s м/с останавливается у общей отметки',
+  (speed) => {
+    const coast = finishCoast(400, speed, 452);
+    expect(coast.at(0).distance).toBe(400);
+    expect((coast.at(0.0001).distance - 400) / 0.0001).toBeCloseTo(speed, 2);
+    expect(coast.duration).toBeLessThanOrEqual(4);
+    let previous = 400;
+    for (let t = 0.01; t < coast.duration; t += 0.01) {
+      const { distance } = coast.at(t);
+      expect(distance).toBeGreaterThanOrEqual(previous);
+      expect(distance).toBeLessThanOrEqual(452);
+      previous = distance;
+    }
+    expect(coast.at(coast.duration + 10)).toEqual({ distance: 452, accel: 0 });
+  },
+);
 
 describe('разгон Палыча', () => {
   const { rivalTime, formula } = getTest('race');
