@@ -318,6 +318,7 @@ export class RaceScene extends BaseScene {
       distance: (run.x - prevX) * toWheel * (1 + run.slip * 2) + run.slip * 3,
       accel: run.accel ?? 0,
       rearLocked: run.rearLocked,
+      brake: input.brake,
     });
     this.#stepRival(dt, run.t);
     this.#gap();

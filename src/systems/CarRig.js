@@ -617,14 +617,14 @@ export class CarRig extends Phaser.GameObjects.Container {
   /**
    * Шаг физики показа.
    * @param {number} dt секунды
-   * @param {{ distance?: number, accel?: number, rearLocked?: boolean }} motion
+   * @param {{ distance?: number, accel?: number, rearLocked?: boolean, brake?: number }} motion
    */
-  step(dt, { distance = 0, accel = 0, rearLocked = false } = {}) {
+  step(dt, { distance = 0, accel = 0, rearLocked = false, brake = 0 } = {}) {
     // Нагрузка на подвеску копится плавно: кузов не дёргается от рывка педали и в момент остановки.
     this.load = (this.load ?? 0) + (accel - (this.load ?? 0)) * Math.min(1, dt * 6);
     stepSuspension(this.suspension, dt, this.load);
-    // Стоп-сигнал: машина заметно замедляется (или стоит на тормозе) — фонарь горит.
-    const braking = this.load < -1.2 ? 1 : 0;
+    // Стоп-сигналы включаются от педали рабочего тормоза.
+    const braking = brake > 0.05 ? 1 : 0;
     this.brakeLevel += (braking - this.brakeLevel) * Math.min(1, dt * 18);
     this.layers.brake.setAlpha(this.brakeLevel);
     this.brakeGlow.setAlpha(this.brakeLevel * 0.85);
