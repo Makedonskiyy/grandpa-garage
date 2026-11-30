@@ -246,7 +246,7 @@ describe('баланс: идеальный водитель', () => {
 });
 
 describe('езда игрока', () => {
-  it('на месте можно включить первую с нейтрали, а вторую — после начала движения', () => {
+  it('первая включается с места, а повышение требует достаточной скорости', () => {
     const run = createRun('race', BASE);
     greenLight(run);
     expect(shiftUp(run)).toBe(true);
@@ -261,10 +261,17 @@ describe('езда игрока', () => {
     expect(run.v).toBe(0);
     expect(shiftUp(run)).toBe(false);
 
-    stepRun(run, { gas: 1 }, 0.1);
-    expect(run.v).toBeGreaterThan(0);
+    run.v = 5 / 3.6;
+    expect(shiftUp(run)).toBe(false);
+    run.v = 10;
     expect(shiftUp(run)).toBe(true);
     expect(run.gear).toBe(2);
+    for (let gear = 2; gear <= 5; gear++) {
+      run.gear = gear;
+      run.shiftTimer = 0;
+      run.v = 5 / 3.6;
+      expect(shiftUp(run)).toBe(false);
+    }
   });
 
   it.each([2, 3, 4, 5, 6])('после остановки на передаче %i трогается только с первой', (gear) => {
@@ -277,7 +284,7 @@ describe('езда игрока', () => {
       while (run.shiftTimer > 0) stepRun(run);
     }
     expect(run.gear).toBe(gear);
-    while (run.v > 0 && run.t < 10) stepRun(run, { handbrake: true });
+    while (run.v > 0 && run.t < 20) stepRun(run, { handbrake: true });
     expect(run.v).toBe(0);
 
     const stoppedAt = run.x;
@@ -294,7 +301,7 @@ describe('езда игрока', () => {
     expect(run.v).toBeGreaterThan(0);
   });
 
-  it('ручник быстрее обычного тормоза, даже если газ удерживают', () => {
+  it('ручник тормозит задней осью, а обычный тормоз подавляет газ', () => {
     const initial = createRun('trial_free', BASE);
     greenLight(initial);
     startRun(initial);
@@ -302,17 +309,20 @@ describe('езда игрока', () => {
 
     const stop = (input) => {
       const run = structuredClone(initial);
-      while (run.v > 0 && run.t < 10) stepRun(run, input);
+      while (run.v > 0 && run.t < 20) stepRun(run, input);
       expect(run.v).toBe(0);
       return run;
     };
 
     const normal = stop({ brake: 1 });
+    const bothPedals = stop({ brake: 1, gas: 1 });
     const handbrake = stop({ handbrake: true, gas: 1 });
     const both = stop({ handbrake: true, brake: 1 });
-    expect(handbrake.t).toBeLessThan(normal.t);
-    expect(handbrake.x).toBeLessThan(normal.x);
-    expect(both.x).toBe(handbrake.x);
+    expect(handbrake.t).toBeGreaterThan(normal.t);
+    expect(handbrake.x).toBeGreaterThan(normal.x);
+    expect(both.x).toBeLessThan(handbrake.x);
+    expect(bothPedals.x).toBe(normal.x);
+    expect(bothPedals.drive).toBe(0);
     expect(handbrake.rearLocked).toBe(true);
     expect(handbrake.drive).toBe(0);
     expect(handbrake.lock).toBe(0);
@@ -333,15 +343,16 @@ describe('езда игрока', () => {
     expect(run.done).toBe(false);
   });
 
-  it.each(['trial_free', 'trial_track'])('бернаут на асфальте не завершает %s', (id) => {
+  it.each(['trial', 'trial_free', 'trial_track'])('ручник с газом удерживает машину в %s', (id) => {
     const run = createRun(id, { ...BASE, engine: 'engine_turbo' });
     greenLight(run);
     startRun(run);
     for (let i = 0; i < 4 * 240; i++) stepRun(run, { gas: 1, handbrake: true });
     expect(run.done).toBe(false);
     expect(run.v).toBe(0);
-    expect(run.slip).toBeGreaterThan(run.ph.slip.smokeAt);
-    expect(run.rpm).toBe(run.stats.redline);
+    expect(run.slip).toBe(0);
+    expect(run.drive).toBe(0);
+    expect(run.rpm).toBe(run.ph.engine.idleRpm);
     const released = structuredClone(run);
     for (let i = 0; i < 240; i++) stepRun(released, { gas: 1 });
     expect(released.v).toBeGreaterThan(1);

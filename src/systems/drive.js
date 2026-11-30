@@ -129,8 +129,9 @@ export function shiftUp(run) {
   if (!run.started || run.done || run.shiftTimer > 0 || run.gear >= run.stats.ratios.length) {
     return false;
   }
-  // На месте можно включить первую с нейтрали, но нельзя переключиться выше.
-  if (!run.auto && run.v === 0 && run.gear >= 1) return false;
+  // Повышаем, только если на следующей передаче мотор уже выше холостого хода.
+  if (run.gear >= 1 && wheelRpm(run, run.v, run.gear + 1) < run.ph.engine.idleRpm * 1.1)
+    return false;
   run.gear += 1;
   run.shiftTimer = run.stats.shiftSec + (run.auto ? run.ph.gearbox.autoShiftExtraMs / 1000 : 0);
   run.log.shifts += 1;
@@ -246,19 +247,12 @@ function tick(run, gas, brake, handbrake, h) {
 
   // Обороты мотора: от колёс (с пробуксовкой), на старте не ниже оборотов сцепления.
   const neutral = run.gear === 0;
-  const burnout =
-    handbrake &&
-    modeOf(run) !== 'drag' &&
-    surfaceOf(run) === 'asphalt' &&
-    run.gear === 1 &&
-    v === 0;
-  const throttle = handbrake && !burnout ? 0 : gas;
+  const throttle = handbrake ? 0 : gas * (1 - brake);
   const fromWheels = neutral ? 0 : wheelRpm(run, v) * (1 + run.slip * ph.slip.rpmFlare);
   // Сцепление на первой пробуксовывает и держит обороты старта, пока колёса их не догонят:
   // обороты задаёт газ (больше газа — ближе к оборотам, набранным перед стартом).
   const clutchFloor = run.gear === 1 ? idleRpm + (run.launchRpm - idleRpm) * throttle : idleRpm;
-  let rpm =
-    neutral || burnout ? freeRevRpm(run, throttle, h) : Math.max(fromWheels, clutchFloor, idleRpm);
+  let rpm = neutral ? freeRevRpm(run, throttle, h) : Math.max(fromWheels, clutchFloor, idleRpm);
 
   // Тяга мотора.
   let drive = 0;
@@ -275,17 +269,11 @@ function tick(run, gas, brake, handbrake, h) {
   run.drive = drive;
 
   // Пробуксовка: лишняя тяга сверх предела шин срывает колёса.
-  const drivenGrip = burnout ? limit * 0.5 : limit;
-  const over = drivenGrip > 0 ? drive / drivenGrip - 1 : 0;
-  if (burnout) {
-    // Задняя ось удерживает машину, передняя раскручивается даже при краткой отсечке тяги.
-    const spinTarget = throttle * clamp((rpm - idleRpm * 2) / (redline - idleRpm * 2), 0, 1);
-    run.slip += (spinTarget - run.slip) * Math.min(1, ph.slip.rise * h);
-    if (run.slip < 0.005) run.slip = 0;
-  } else if (over > 0) run.slip = Math.min(1, run.slip + ph.slip.rise * over * h + 0.6 * h);
+  const over = limit > 0 ? drive / limit - 1 : 0;
+  if (over > 0) run.slip = Math.min(1, run.slip + ph.slip.rise * over * h + 0.6 * h);
   else run.slip = Math.max(0, run.slip - ph.slip.fall * h * (1 - over));
   if (run.slip > ph.slip.smokeAt) run.log.spin += h;
-  const traction = Math.min(drive, drivenGrip * (1 - (1 - ph.slip.kinetic) * run.slip));
+  const traction = Math.min(drive, limit * (1 - (1 - ph.slip.kinetic) * run.slip));
 
   // Сопротивление: воздух, качение, грязь трассы.
   const seg = segmentAt(run.test, run.x);
@@ -300,9 +288,12 @@ function tick(run, gas, brake, handbrake, h) {
       (surf.resistancePerSpeed ?? 0) * v +
       run.sink * (surf.sinkResistance ?? 0));
   const brakeDemand = brake * ph.brakeMu * run.mass * ph.g;
-  // Ручник сильнее обычного тормоза при любом сцеплении. Усилия не складываются.
-  const brakeScale = handbrake ? ph.handbrakeMultiplier : brake;
-  const brakeForce = brakeScale * Math.min(limit, ph.brakeMu * run.mass * ph.g);
+  const serviceBrake = brake * Math.min(limit, ph.brakeMu * run.mass * ph.g);
+  // Ручник блокирует заднюю ось, педаль при этом продолжает тормозить передней.
+  const frontBrakeShare = 0.65;
+  const brakeForce = handbrake
+    ? serviceBrake * frontBrakeShare + limit * (1 - frontBrakeShare) * ph.slip.kinetic
+    : serviceBrake;
   run.rearLocked = handbrake;
   // Тормоз у предела сцепления: шины начинают скользить, визжать и дымить (только для показа).
   run.lock = !handbrake && v > 1 && limit > 0 ? clamp((brakeDemand / limit - 0.9) / 0.25, 0, 1) : 0;
@@ -331,13 +322,13 @@ function tick(run, gas, brake, handbrake, h) {
     }
   }
 
-  if (!neutral && !burnout) {
+  if (!neutral) {
     rpm = Math.max(wheelRpm(run, run.v) * (1 + run.slip * ph.slip.rpmFlare), clutchFloor, idleRpm);
     if (shifting) rpm = Math.max(idleRpm, run.rpm + (rpm - run.rpm) * Math.min(1, h * 14));
   }
   run.rpm = Math.min(rpm, redline);
 
-  if (modeOf(run) !== 'drag') trialHazards(run, seg, surf, gas, drive, limit, h);
+  if (modeOf(run) !== 'drag') trialHazards(run, seg, surf, throttle, drive, limit, h);
   else if (run.x >= run.length) {
     const broken = stats.durability < run.test.minDurability;
     finish(
